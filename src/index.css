@@ -1,0 +1,96 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+  overscroll-behavior: none;
+}
+
+:root {
+  --color-bg: 243 246 249;
+  --color-primary: 15 45 78;
+  --color-secondary: 13 110 100;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+::-webkit-scrollbar { display: none; }
+html { scrollbar-width: none; }
+
+@layer base {
+  body {
+    font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: #16283c;
+  }
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Readex Pro', 'IBM Plex Sans Arabic', sans-serif;
+  }
+  input, select, textarea, button { font-family: inherit; }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-2xl border border-slate-200/90;
+    box-shadow: 0 1px 2px rgba(15, 45, 78, 0.04), 0 12px 28px -22px rgba(15, 45, 78, 0.45);
+  }
+  .inp {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] text-slate-800 outline-none transition;
+  }
+  .inp:focus {
+    @apply border-secondary/70 ring-4 ring-secondary/10;
+  }
+  .inp::placeholder { color: #94a3b8; }
+  .lbl { @apply block text-[13px] font-medium text-slate-500 mb-1.5; }
+
+  .btn,
+  .btn-primary,
+  .btn-teal,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-medium transition select-none;
+  }
+  .btn:active,
+  .btn-primary:active,
+  .btn-teal:active,
+  .btn-ghost:active,
+  .btn-danger:active { transform: scale(0.985); }
+  .btn:disabled,
+  .btn-primary:disabled,
+  .btn-teal:disabled,
+  .btn-ghost:disabled,
+  .btn-danger:disabled { @apply opacity-50 pointer-events-none; }
+  .btn-primary { @apply bg-primary text-white hover:bg-primary/90; }
+  .btn-teal { @apply bg-secondary text-white hover:bg-secondary/90; }
+  .btn-ghost { @apply bg-white border border-slate-200 text-slate-700 hover:bg-slate-50; }
+  .btn-danger { @apply bg-rose-600 text-white hover:bg-rose-700; }
+  .btn-sm { @apply px-3 py-1.5 text-[13px] rounded-lg; }
+
+  .th {
+    @apply text-start text-[12px] font-semibold text-slate-500 px-3 py-2.5 bg-slate-50/90 whitespace-nowrap;
+  }
+  .td { @apply px-3 py-2.5 text-[13.5px] text-slate-700 border-t border-slate-100 align-middle; }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium;
+  }
+}
+
+/* The A4 sheet — printed and exported at real paper size */
+.sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 12mm 13mm;
+  background: #fff;
+  color: #12263a;
+  box-sizing: border-box;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.65;
+}
+.sheet table { border-collapse: collapse; width: 100%; }
+.sheet .grid-line { border: 1px solid #94a3b8; }
+.sheet .grid-line > div { border: 1px solid #cbd5e1; }

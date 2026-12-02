@@ -1,0 +1,254 @@
+{
+  "collections": {
+    "labCases": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [
+        {
+          "by": ["role:data_entry@team", "admins"],
+          "when": { "status": { "in": ["draft", "results_entered"] } },
+          "fields": [
+            "patientName", "patientAge", "gender", "nationalId", "regDate",
+            "authority", "caseNo", "notes", "samples", "testIds", "status",
+            "findings", "summary", "submittedByName", "submittedAt", "reviewNote",
+            "refNo", "refDate", "org", "batchId", "batchNo", "batchRowId",
+            "resultsStatus", "resultsUpdatedAt", "pendingCount",
+            "tracking", "notifiedAt", "openedAt"
+          ]
+        },
+        {
+          "by": ["role:chemist@team", "admins"],
+          "when": { "status": { "in": ["draft", "results_entered", "reviewed"] } },
+          "fields": [
+            "patientName", "patientAge", "gender", "nationalId", "regDate",
+            "authority", "caseNo", "notes", "samples", "testIds", "status",
+            "findings", "summary", "submittedByName", "submittedAt", "reviewNote",
+            "reviewedByName",
+            "refNo", "refDate", "org", "batchId", "batchNo", "batchRowId",
+            "resultsStatus", "resultsUpdatedAt", "pendingCount", "preliminary",
+            "tracking", "notifiedAt", "openedAt"
+          ]
+        },
+        {
+          "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+          "fields": ["handover", "collectedAt", "tracking", "notifiedAt"]
+        }
+      ],
+      "delete": [{ "by": "admins", "when": { "status": "draft" } }],
+      "freeze": { "status": { "in": ["approved"] } },
+      "stamp": {
+        "approvedBy": { "value": "caller", "on": { "status": { "in": ["approved"] } } },
+        "approvedAt": { "value": "now", "on": { "status": { "in": ["approved"] } } }
+      },
+      "history": true
+    },
+    "intakeBatches": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [
+        {
+          "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+          "when": { "status": { "in": ["draft", "committed"] } },
+          "fields": [
+            "rows", "totalRows", "committedCount", "status", "label",
+            "regDate", "sampleType", "authority", "org", "category",
+            "testCodes", "substanceCodes"
+          ]
+        },
+        {
+          "by": ["role:chemist@team", "admins"],
+          "fields": ["status", "committedCount"]
+        }
+      ],
+      "delete": [{ "by": "admins", "when": { "status": "draft" } }],
+      "history": true
+    },
+    "labResults": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [
+        {
+          "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+          "when": { "frozen": { "ne": true } },
+          "fields": ["result", "method", "remark", "frozen", "resultBy", "resultAt"]
+        }
+      ],
+      "delete": [
+        {
+          "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+          "when": { "frozen": { "ne": true } }
+        }
+      ],
+      "freeze": { "frozen": true },
+      "history": true
+    },
+    "resultAudit": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [],
+      "delete": [],
+      "history": true
+    },
+    "labComments": {
+      "create": { "by": ["role:chemist@team", "admins"], "in": "@team" },
+      "update": [
+        {
+          "by": ["role:chemist@team", "admins"],
+          "when": { "approved": { "ne": true } },
+          "fields": ["text", "approved", "approvedByName", "ruleId"]
+        }
+      ],
+      "delete": [
+        { "by": ["role:chemist@team", "admins"], "when": { "approved": { "ne": true } } }
+      ],
+      "freeze": { "approved": true },
+      "history": true
+    },
+    "labReports": {
+      "create": { "by": ["role:chemist@team", "admins"], "in": "@team" },
+      "update": [],
+      "delete": [],
+      "history": true
+    },
+    "labCounters": {
+      "create": { "by": "members", "in": "@team" },
+      "update": [{ "by": "members", "add": { "last": [1, -1] } }],
+      "delete": []
+    },
+    "substances": {
+      "create": { "by": "members", "in": "@team" },
+      "update": [
+        { "by": ["role:chemist@team", "admins"], "fields": ["nameAr", "nameEn", "group", "tests", "code"] }
+      ],
+      "delete": [{ "by": "admins" }]
+    },
+    "labConfig": {
+      "create": { "by": "members", "in": "@team" },
+      "update": [
+        {
+          "by": "admins",
+          "fields": [
+            "labName", "deptName", "address", "phone", "logoUrl", "reportTitle",
+            "signature1", "signature2", "signature3", "showFullId",
+            "authorities", "sampleTypes", "monthly", "start", "end", "length", "prefix",
+            "templates", "profiles", "cards", "effectiveFrom", "docLabels", "trackingRules"
+          ]
+        }
+      ],
+      "delete": [{ "by": "admins" }]
+    },
+    "payments": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [
+        {
+          "by": ["role:chemist@team", "admins"],
+          "fields": ["paidAmount", "remaining", "status", "lastPaidAt", "note"]
+        }
+      ],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    },
+    "paymentLines": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    },
+    "caseDocuments": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [
+        {
+          "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+          "fields": ["label", "note", "kind", "archived", "version", "ocr", "ocrAt", "ocrBy"]
+        }
+      ],
+      "delete": [{ "by": ["role:chemist@team", "admins"] }],
+      "history": true
+    },
+    "biometricRecords": {
+      "create": { "by": ["role:chemist@team", "admins"], "in": "@team" },
+      "update": [
+        {
+          "by": ["role:chemist@team", "admins"],
+          "fields": ["quality", "status", "note", "legalBasis", "verifiedByName"]
+        }
+      ],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    },
+    "inventoryItems": {
+      "create": { "by": ["role:chemist@team", "admins"], "in": "@team" },
+      "update": [
+        {
+          "by": ["role:chemist@team", "admins"],
+          "fields": [
+            "name", "category", "unit", "received", "used", "balance",
+            "reorderLevel", "expiry", "lot", "supplier", "location", "opening", "note"
+          ]
+        }
+      ],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    },
+    "inventoryMoves": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    },
+    "inventoryAudits": {
+      "create": { "by": ["role:chemist@team", "admins"], "in": "@team" },
+      "update": [{ "by": "admins", "fields": ["note", "resolved", "resolvedByName"] }],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    },
+    "cardUsage": {
+      "create": {
+        "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+        "in": "@team"
+      },
+      "update": [
+        {
+          "by": ["role:data_entry@team", "role:chemist@team", "admins"],
+          "fields": ["status", "itemId", "at", "byName", "note", "deducted"]
+        }
+      ],
+      "delete": [{ "by": ["role:chemist@team", "admins"] }],
+      "history": true
+    },
+    "tlcAnalyses": {
+      "create": { "by": ["role:chemist@team", "admins"], "in": "@team" },
+      "update": [
+        {
+          "by": ["role:chemist@team", "admins"],
+          "fields": [
+            "spots", "originY", "frontY", "classification", "status",
+            "verifiedByName", "note", "imageUrl", "refs", "quality", "analyzedAt", "verifiedAt"
+          ]
+        }
+      ],
+      "delete": [{ "by": "admins" }],
+      "history": true
+    }
+  }
+}
