@@ -4,9 +4,8 @@ export const APP_NAME = 'كَاشِف'
 export const APP_SUB = 'نظام إدارة معامل السموم الشرعية'
 export const APP_TAGLINE = 'كشفٌ علمي.. وتوثيقٌ دقيق'
 
-// شعار «كَاشِف» (PNG شفاف) — يُستخدم في الواجهة والتقارير والإيصالات
-export const LOGO_URL =
-  'https://api.whacka.app/storage/v1/object/public/app-images/7120d852-8843-45a0-ad7a-f695e2b38b4f/images/kashif_logo.png?v=a842f0afcc'
+// شعار «كَاشِف» الرسمي — محلي بالكامل (يعمل بدون إنترنت)
+export const LOGO_URL = '/kashif-logo.png'
 
 // أدوار الفريق — تُمرَّر إلى شاشة إدارة الفريق
 export const ROLES = [
@@ -72,6 +71,8 @@ export const DEFAULT_LAB = {
   signature1: 'الكيميائي المسؤول',
   signature2: 'مدير المعمل',
   signature3: 'الاستلام والتسجيل',
+  // وحدة الحسابات والمدفوعات تبقى في الكود، ويظهر رابطها فقط للمعامل الخاصة.
+  paymentsEnabled: true,
 }
 
 export const DEFAULT_NUMBERING = {

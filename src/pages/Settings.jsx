@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Settings as SettingsIcon, Building2, Hash, ListChecks, FlaskConical, Users, Database,
-  Plus, Trash2, Save, Upload, X, Search, ExternalLink, ShieldCheck, Pencil, ArrowUp, ArrowDown,
+  Plus, Trash2, Save, Upload, X, Search, ExternalLink, ShieldCheck, Pencil, ArrowUp, ArrowDown, Download,
 } from 'lucide-react'
 import { db } from '../lib/db'
 import { useLiveShared } from '../lib/useLive'
@@ -13,6 +13,7 @@ import { ROLES, ROLE_LABEL, TEST_CARDS, TEST_MAP, DEFAULT_PROFILES, PROFILE_KEYS
 import { Field, SectionHeader, Modal, Spinner, toast, DangerConfirm } from '../components/ui'
 import SubstancePicker from '../components/SubstancePicker'
 import { ensureSeed, loadConfig, loadProfiles, saveConfigRow, saveProfiles, serialPeriod } from '../data'
+import { exportAllData, importAllData } from '../lib/local/backup'
 
 function ChipsEditor({ items, onChange, placeholder }) {
   const [val, setVal] = useState('')
@@ -63,6 +64,8 @@ export default function SettingsPage() {
   const [profiles, setProfiles] = useState(DEFAULT_PROFILES)
   const [profileTab, setProfileTab] = useState('civilian')
   const [profilePicker, setProfilePicker] = useState(false)
+  const [backupBusy, setBackupBusy] = useState(false)
+  const importRef = useRef(null)
   const { data: substances } = useLiveShared('substances', { order: 'nameEn' })
 
   async function load() {
@@ -132,6 +135,7 @@ export default function SettingsPage() {
     try {
       await saveConfigRow(s.groupId, id, patch)
       await load()
+      window.dispatchEvent(new Event('kashef:config'))
       toast('تم حفظ الإعدادات', 'success')
     } catch (e) {
       toast(e?.say || 'تعذّر حفظ الإعدادات', 'error')
@@ -179,6 +183,50 @@ export default function SettingsPage() {
     } catch (e) {
       toast(e?.say || 'تعذّر الحذف', 'error')
     } finally { setDeleting(null) }
+  }
+
+  async function exportBackup() {
+    if (backupBusy) return
+    setBackupBusy(true)
+    try {
+      const payload = await exportAllData()
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+      a.href = url
+      a.download = `kashef-backup-${stamp}.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      toast('تم تصدير نسخة JSON كاملة', 'success')
+    } catch (e) {
+      toast(e?.message || 'تعذّر تصدير النسخة الاحتياطية', 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  async function importBackup(file) {
+    if (!file || backupBusy) return
+    setBackupBusy(true)
+    try {
+      const text = await file.text()
+      const payload = JSON.parse(text)
+      const ok = window.confirm(
+        'سيتم دمج بيانات الملف مع البيانات الحالية (السجلات ذات نفس المعرّف تُستبدل).\n\nهل تريد المتابعة؟',
+      )
+      if (!ok) return
+      const res = await importAllData(payload, { replace: false })
+      await load()
+      toast(`تم استيراد ${res.count} سجلاً من النسخة الاحتياطية`, 'success')
+    } catch (e) {
+      toast(e?.message || 'تعذّر استيراد النسخة الاحتياطية', 'error')
+    } finally {
+      setBackupBusy(false)
+      if (importRef.current) importRef.current.value = ''
+    }
   }
 
   const nextSeq = counter ? Number(counter.last) + 1 : Number(numbering.start || 1)
@@ -251,6 +299,21 @@ export default function SettingsPage() {
               onChange={(e) => setLab({ ...lab, showFullId: e.target.checked })}
             />
             السماح للمراجع بإظهار الرقم القومي كاملاً (يبقى مقنّعاً افتراضياً)
+          </label>
+
+          <label className="flex items-start gap-2.5 mt-3 text-[12.5px] text-slate-600">
+            <input
+              type="checkbox"
+              className="w-4 h-4 mt-0.5 accent-[rgb(var(--color-secondary))]"
+              checked={lab.paymentsEnabled !== false}
+              onChange={(e) => setLab({ ...lab, paymentsEnabled: e.target.checked })}
+            />
+            <span>
+              إظهار وحدة «الحسابات والمدفوعات»
+              <span className="block text-[11px] text-slate-400 mt-0.5">
+                أوقفها للعروض الحكومية والجامعية؛ تبقى البيانات والوحدة محفوظة ويمكن إعادة تفعيلها في أي وقت.
+              </span>
+            </span>
           </label>
 
           <button className="btn-primary mt-4" onClick={() => saveSection('lab', lab)} disabled={busy}><Save size={15} /> حفظ هوية المعمل</button>
@@ -422,7 +485,7 @@ export default function SettingsPage() {
             ))}
           </div>
           <p className="text-[11.5px] text-slate-400 mt-2 leading-relaxed">
-            الصلاحيات مطبَّقة على الخادم — لا يمكن تجاوزها من الواجهة. دورك الحالي: {ROLE_LABEL[s.role] || 'مالك التطبيق'}.
+            الصلاحيات مطبَّقة محليًا على هذا الجهاز — دورك الحالي: {ROLE_LABEL[s.role] || 'مالك التطبيق'}.
           </p>
           <button className="btn-ghost w-full mt-3" onClick={() => team.openAdmin({ roles: ROLES })}>
             <Users size={15} /> إدارة الفريق والأدوار
@@ -433,12 +496,29 @@ export default function SettingsPage() {
         <div className="card p-4 md:p-5">
           <SectionHeader title="النسخ الاحتياطي والاسترجاع" icon={Database} />
           <p className="text-[12.5px] text-slate-600 leading-relaxed">
-            يمكن تصدير كل القضايا والنتائج والتعليقات من صفحة الإحصائيات (Excel أو JSON) للاحتفاظ بنسخة دورية.
-            كما يمكن للمالك حذف أو استعادة السجلات من صفحة البيانات في لوحة التطبيق، والسجل الزمني للتغييرات محفوظ تلقائياً ولا يُعدّل.
+            نسخة JSON واحدة تحتوي كل القضايا والنتائج والتعليقات والإعدادات. احتفظ بها على فلاشة أو
+            في مكان آمن بعد كل يوم عمل — الاسترجاع يدمج السجلات ذات نفس المعرّف.
+            لا تُصدَّر كلمات المرور؛ الحسابات تبقى على هذا الجهاز.
           </p>
           <div className="flex flex-wrap gap-2 mt-3">
-            <Link to="/stats" className="btn-ghost btn-sm"><ExternalLink size={14} /> صفحة الإحصائيات والتصدير</Link>
+            <button className="btn-primary btn-sm" onClick={exportBackup} disabled={backupBusy}>
+              <Download size={14} /> {backupBusy ? 'جارٍ التنفيذ…' : 'تصدير نسخة JSON'}
+            </button>
+            <button className="btn-ghost btn-sm" onClick={() => importRef.current?.click()} disabled={backupBusy}>
+              <Upload size={14} /> استيراد نسخة
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => importBackup(e.target.files?.[0])}
+            />
+            <Link to="/stats" className="btn-ghost btn-sm"><ExternalLink size={14} /> الإحصائيات والتصدير</Link>
             <Link to="/audit" className="btn-ghost btn-sm"><ShieldCheck size={14} /> سجل التدقيق</Link>
+          </div>
+          <div className="mt-3 rounded-xl bg-primary/[0.04] border border-primary/10 px-3 py-2 text-[11px] text-slate-500 leading-relaxed">
+            الجهاز وحده يحمل البيانات. اعمل نسخة احتياطية قبل تحديث المتصفح أو تغيير الجهاز.
           </div>
         </div>
       </div>

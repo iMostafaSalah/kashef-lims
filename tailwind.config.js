@@ -9,6 +9,7 @@ export default {
       colors: {
         primary: 'rgb(var(--color-primary) / <alpha-value>)',
         secondary: 'rgb(var(--color-secondary) / <alpha-value>)',
+        gold: 'rgb(var(--color-gold) / <alpha-value>)',
       },
     },
   },

@@ -129,7 +129,7 @@ export default function Statistics() {
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
           <h1 className="font-display font-semibold text-[20px] md:text-[24px] text-primary leading-tight">الإحصائيات والتصدير</h1>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">أرقام محسوبة على الخادم من كل السجلات — لا تُقتطع عند زيادة البيانات</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">أرقام محسوبة محليًا من كل السجلات — لا تُقتطع عند زيادة البيانات</p>
         </div>
         <div className="flex gap-2">
           <button className="btn-ghost btn-sm" onClick={exportJson} disabled={busy}><Database size={15} /> نسخة JSON</button>

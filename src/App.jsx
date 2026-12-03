@@ -12,6 +12,7 @@ import { SessionProvider, useSession } from './hooks/useSession'
 import { ROLES, ROLE_LABEL, APP_NAME, APP_SUB, APP_TAGLINE, LOGO_URL } from './constants'
 import TeamLogin from './components/TeamLogin'
 import { Toaster } from './components/ui'
+import { loadConfig } from './data'
 
 import Dashboard from './pages/Dashboard'
 import NewCase from './pages/NewCase'
@@ -54,7 +55,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/tlc', label: 'تحليل صور TLC', icon: Microscope },
       { to: '/inventory', label: 'المخزون والجرد', icon: Boxes },
-      { to: '/payments', label: 'الحسابات والمدفوعات', icon: Wallet },
+      { to: '/payments', label: 'الحسابات والمدفوعات', icon: Wallet, payments: true },
     ],
   },
   {
@@ -107,7 +108,7 @@ function Splash() {
         <div className="text-center">
           <div className="font-display font-semibold text-primary">{APP_NAME}</div>
           <div className="text-[11.5px] text-slate-500">{APP_SUB}</div>
-          <div className="text-[11px] text-secondary mt-0.5">{APP_TAGLINE}</div>
+          <div className="text-[11px] text-gold mt-0.5">{APP_TAGLINE}</div>
         </div>
         <div className="w-5 h-5 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
       </div>
@@ -127,7 +128,7 @@ function SignInGate() {
           <div className="text-center">
             <div className="font-display font-semibold text-primary text-[19px]">{APP_NAME}</div>
             <div className="text-[12.5px] text-slate-500">{APP_SUB}</div>
-            <div className="text-[11.5px] text-secondary mt-0.5">{APP_TAGLINE}</div>
+            <div className="text-[11.5px] text-gold mt-0.5">{APP_TAGLINE}</div>
           </div>
         </div>
       }
@@ -175,6 +176,23 @@ function Shell() {
   const { pathname } = useLocation()
   const isReport = pathname.startsWith('/report/')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [paymentsEnabled, setPaymentsEnabled] = useState(true)
+
+  useEffect(() => {
+    if (!s.ready || !s.user) return
+    let alive = true
+    const refresh = () => {
+      loadConfig()
+        .then((cfg) => { if (alive) setPaymentsEnabled(cfg?.lab?.paymentsEnabled !== false) })
+        .catch(() => {})
+    }
+    refresh()
+    window.addEventListener('kashef:config', refresh)
+    return () => {
+      alive = false
+      window.removeEventListener('kashef:config', refresh)
+    }
+  }, [s.ready, s.user, s.groupId])
 
   if (!s.ready) return <Splash />
   if (!s.user) return <SignInGate />
@@ -184,6 +202,7 @@ function Shell() {
   const allow = (n) => {
     if (n.admin && !s.isAdmin) return false
     if (n.write && !s.canWrite) return false
+    if (n.payments && !paymentsEnabled) return false
     return true
   }
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter(allow) })).filter((g) => g.items.length)
@@ -193,26 +212,27 @@ function Shell() {
 
   const linkClass = (isActive) =>
     `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition ${
-      isActive ? 'bg-white text-primary font-semibold shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white'
+      isActive ? 'bg-secondary text-white font-semibold shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white'
     }`
 
   return (
     <div className="h-full flex bg-[rgb(var(--color-bg))]" dir="rtl">
       <aside className="hidden md:flex w-64 shrink-0 flex-col bg-primary text-white">
+        <div className="h-1 shrink-0 bg-gold/80" />
         <div className="px-5 pt-6 pb-5 border-b border-white/10">
           <div className="flex items-center gap-3">
             <Brand size={40} radius={12} />
             <div className="min-w-0">
               <div className="font-display font-semibold text-[16px] leading-tight">{APP_NAME}</div>
               <div className="text-[10.5px] text-white/55 truncate">{APP_SUB}</div>
-              <div className="text-[10px] text-secondary/90 truncate">{APP_TAGLINE}</div>
+              <div className="text-[10px] text-gold/90 truncate">{APP_TAGLINE}</div>
             </div>
           </div>
         </div>
-        <nav className="flex-1 py-3 px-2.5 overflow-y-auto">
+        <nav className="side-nav flex-1 py-3 px-2.5 overflow-y-auto">
           {groups.map((g) => (
-            <div key={g.title} className="mb-3">
-              <div className="px-3 pb-1 text-[10.5px] font-medium tracking-wide text-white/35">{g.title}</div>
+            <div key={g.title} className="side-group mb-3">
+              <div className="side-group-label px-3 pb-1 text-[10.5px] font-medium tracking-wide text-white/35">{g.title}</div>
               <div className="space-y-0.5">
                 {g.items.map((n) => (
                   <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => linkClass(isActive)}>
