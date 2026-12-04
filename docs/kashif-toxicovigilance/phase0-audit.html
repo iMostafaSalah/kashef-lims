@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كَاشِف — Toxicovigilance Geo-Radar — Phase 0 Audit</title>
+<meta name="color-scheme" content="light">
+
+<style>
+  :root{
+    --bg:#ffffff; --fg:var(--foreground, #111827); --muted:var(--muted-foreground, #6b7280);
+    --border:var(--border, #e5e7eb); --card:var(--card, #ffffff); --accent:var(--accent, #2563eb);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:transparent; color:var(--fg); font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65; font-size:15px; padding:24px 28px;
+  }
+  .wrap{max-width:960px; margin:0 auto}
+  h1{font-size:1.9rem; line-height:1.2; margin:0 0 4px}
+  h2{font-size:1.25rem; margin:1.6em 0 .5em}
+  h3{font-size:1.05rem; margin:.9em 0 .3em}
+  p{margin:0 0 1em}
+  a{color:var(--accent)}
+  ul,ol{margin:0 0 1em 1.3em}
+  li{margin:0 0 .35em}
+  code{background:#f3f4f6; padding:1px 5px; border-radius:4px; font-size:.9em; font-family:"SF Mono",ui-monospace,Monaco,Consolas,monospace}
+  pre{background:#0f172a; color:#e2e8f0; padding:14px 16px; border-radius:10px; overflow:auto; font-size:.85em; line-height:1.5}
+  pre code{background:transparent; padding:0}
+  table{border-collapse:collapse; width:100%; margin:1em 0}
+  th,td{border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top}
+  th{background:#f3f4f6}
+  tr:nth-child(even) td{background:#fafafa}
+  .meta{background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:10px 14px; margin:0 0 1.4em}
+  .meta .k{color:var(--muted); display:inline-block; font-size:.85em}
+  hr{border:0; border-top:1px solid var(--border); margin:1.4em 0}
+  .directive{margin-top:18px; font-size:.82em; color:var(--muted); text-align:center}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<hr />
+<p>title: "كَاشِف — Toxicovigilance Geo-Radar — Phase 0 Audit Report"
+created: "2026-12-03"
+status: "audit-complete"
+audience: "PHASE 0 ONLY — NO SOURCE/DB/DERENDENCY CHANGES WERE MADE"</p>
+<hr />
+<h1>KASHEF — Toxicovigilance Geo-Radar</h1>
+<h2>Phase 0 — Repository Audit &amp; Technical Architecture Assessment</h2>
+<p><strong>Auditor role-set:</strong> senior software architect · forensic toxicology informatics engineer · epidemiological surveillance specialist · geospatial engineer · database architect · cybersecurity reviewer.</p>
+<p><strong>Scope:</strong> read-only inspection of the existing KASHEF application repository (<code>C:\Users\lap-tech\Desktop\Kashef App</code>). <strong>No source files, database tables, migrations, dependencies, configurations, or builds were modified or created.</strong> This document is a written deliverable only.</p>
+<hr />
+<h2>1. Executive Summary</h2>
+<p>KASHEF (<code>كَشمِف</code> — "The Detector") is a <strong>react-phonegap/Whacka local-first PWA</strong> for a poison-information &amp; forensic toxicology laboratory (the "application" is actually a pharmacy lab, but the codebase is built around forensic toxicology cases). It already carries a full lab workflow: case intake, sample tracking, result entry, commenting rules, report snapshots, and local export. It has <strong>no geographic surveillance module</strong> and <strong>no toxicity/geo-radar capability</strong> today.</p>
+<p><strong>Key findings:</strong></p>
+<ol>
+<li><strong>The app is local-first, not server-backed.</strong> <code>src/lib/db.js</code> re-exports <code>src/lib/local/db.js</code>, which persists to <strong>IndexedDB</strong> (<code>src/lib/idb.js</code>). Pages never touch a database driver directly. The <code>supabase-js</code> dependency is imported by the build (for the optional future Supabase replacement), but the running app uses the local adapter.</li>
+<li><strong>Supabase exists as an unused seam.</strong> <code>@supabase/supabase-js</code> is in <code>package.json</code>, and a full Supabase JWT-management library (<code>src/lib/_supabase-token.js</code>) is already wired. This is the cleanest, lowest-risk path to upgrade from local IndexedDB to a shared server DB in Phase 1.</li>
+<li><strong>Geo capability already exists.</strong> <code>src/components/MapView.jsx</code> uses <strong>Leaflet + OSM tiles</strong> (loaded dynamically, no API key), and <code>src/lib/maps.js</code> provides geocoding, reverse geocoding, distance, and location-watching utilities. React-Leaflet is also a declared dependency.</li>
+<li><strong>Domestic reference data exists in code.</strong> <code>src/constants.js</code> contains a <code>SUBSTANCES</code> catalog (100+ substances across groups), <code>TEST_CARDS</code>, <code>PROFILE_KEYS</code> (civilian/prosecution/emergency), <code>DEFAULT_PROFILES</code>, <code>DEFAULT_SAMPLES</code>, <code>DEFAULT_AUTHORITIES</code>. This is directly reusable as the Geo-Radar <code>SubstanceCatalog</code>.</li>
+<li><strong>The app ships seed-data only.</strong> <code>src/seed/*.json</code> + <code>_exported_data/*.json</code> are the only stored records. There is no schema/migration system, no server schema, and no config store for administrative areas.</li>
+<li><strong>Audit logging exists in-app</strong> (<code>src/pages/AuditLog.jsx</code>, <code>src/lib/db.js</code> has a local <code>history</code> IndexedDB store) but is local-only and not yet a shared <code>SurveillanceAuditLogs</code> entity.</li>
+</ol>
+<p><strong>Bottom line:</strong> The Geo-Radar module is feasible in a <strong>single, coherent stack contract</strong>: keep the existing React+Tailwind+RTL+Leaflet+local-IndexedDB-first architecture, layer in a shared Supabase/Postgres data plane, and add a new set of surveillance entities + a geographic dashboard. Phase 0 (this document) deliberately stops at design; implementation awaits explicit approval.</p>
+<hr />
+<h2>2. Actual Technology Stack</h2>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Actual value</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frontend framework</td>
+<td><strong>React 18.2</strong> (<code>react</code>, <code>react-dom</code> ^18.2.0)</td>
+<td><code>package.json</code></td>
+</tr>
+<tr>
+<td>Router</td>
+<td><strong>React Router DOM v6</strong> (<code>react-router-dom</code> ^6.21.0)</td>
+<td><code>package.json</code></td>
+</tr>
+<tr>
+<td>Build</td>
+<td><strong>Vite 5</strong> + <code>@vitejs/plugin-react</code></td>
+<td><code>package.json</code>, <code>vite.config.js</code></td>
+</tr>
+<tr>
+<td>Styling</td>
+<td><strong>Tailwind CSS 3</strong> + PostCSS + <code>index.css</code></td>
+<td><code>package.json</code>, <code>tailwind.config.js</code>, <code>postcss.config.js</code></td>
+</tr>
+<tr>
+<td>Language</td>
+<td><strong>JavaScript (ESM)</strong>; React JSX (<code>.jsx</code>); no TypeScript in the tree</td>
+<td></td>
+</tr>
+<tr>
+<td>State / live queries</td>
+<td>Local-first <code>useLive</code>/<code>useLiveShared</code> on IndexedDB</td>
+<td><code>src/lib/useLive.js</code> → <code>src/lib/local/useLive</code></td>
+</tr>
+<tr>
+<td>Auth</td>
+<td>Local first (<code>src/lib/local/auth</code>), seeded from <code>session-store</code>; <strong>Supabase token manager already present</strong> (<code>_supabase-token.js</code>)</td>
+<td><code>src/lib/auth.js</code></td>
+</tr>
+<tr>
+<td>Team / roles / permissions</td>
+<td>Local <code>team</code> adapter with <code>ROLES</code>, <code>ROLE_LABEL</code>, <code>allow()</code> guard in <code>App.jsx</code></td>
+<td><code>src/lib/team.js</code>, <code>src/constants.js</code></td>
+</tr>
+<tr>
+<td>DB engine (current)</td>
+<td><strong>IndexedDB</strong> (<code>idb.js</code>) via <code>src/lib/local/db.js</code></td>
+<td><code>src/lib/db.js</code> re-export</td>
+</tr>
+<tr>
+<td>Charting (UI)</td>
+<td>Inline <strong>SVG</strong> chart (<code>src/lib/svg-charts.js</code>) consumed by <code>Chart.jsx</code>; also <code>react-chartjs</code>? No — <code>Chart.jsx</code> uses <code>chartSvg</code></td>
+<td><code>src/components/Chart.jsx</code></td>
+</tr>
+<tr>
+<td>Mapping</td>
+<td><strong>Leaflet 1.9.4 + react-leaflet 4.2.1</strong> declared; <code>MapView.jsx</code> uses Leaflet directly</td>
+<td><code>package.json</code>, <code>src/components/MapView.jsx</code></td>
+</tr>
+<tr>
+<td>Maps service</td>
+<td>Free <strong>Nominatim</strong> (OSM) geocoding, reverse geocoding, Haversine distance, geolocation</td>
+<td><code>src/lib/maps.js</code></td>
+</tr>
+<tr>
+<td>Export / reporting</td>
+<td><code>docs.js</code> → PDF/PPTX/DOCX/XLSX generation (server-side); local Excel/JSON export in <code>Statistics.jsx</code>; <code>download.js</code>; <code>print.js</code></td>
+<td><code>src/lib/docs.js</code></td>
+</tr>
+<tr>
+<td>Files / storage</td>
+<td><code>storage.js</code> (private upload)</td>
+<td><code>src/lib/storage.js</code></td>
+</tr>
+<tr>
+<td>Offline / sync</td>
+<td><strong>Local-first IndexedDB + service worker</strong> (<code>public/sw.js</code>); <code>useOffline.js</code></td>
+<td>repo</td>
+</tr>
+<tr>
+<td>Push / realtime</td>
+<td><code>push.js</code>, <code>realtime.js</code>, <code>_realtime-*.js</code> (Supabase Realtime)</td>
+<td>repo</td>
+</tr>
+<tr>
+<td>Camera / barcode / scanning</td>
+<td><code>src/components/BarcodeScanner.jsx</code>, <code>PhotoCapture.jsx</code>, <code>FaceCamera.jsx</code>, etc.</td>
+<td>repo</td>
+</tr>
+<tr>
+<td>QR</td>
+<td><code>qrcode.react</code></td>
+<td><code>package.json</code></td>
+</tr>
+<tr>
+<td>Localization</td>
+<td>Full <strong>RTL Arabic</strong> (<code>dir="rtl"</code>, <code>lang="ar"</code>) throughout UI; <code>ar-EG</code> dates</td>
+<td><code>App.jsx</code>, <code>constants.js</code></td>
+</tr>
+<tr>
+<td>Emoji / fonts</td>
+<td>Self-hosted IBM Plex Sans Arabic + Readex Pro (no external font req)</td>
+<td><code>public/fonts/</code>, <code>index.css</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Deployment config:</strong> <code>.env</code> points at <code>https://whacka.app</code> (the Whacka platform) with <code>VITE_SUPABASE_URL=https://api.whacka.app</code>. Note the README states Whacka's servers stop <strong>2026-12-16</strong> — after which this app can no longer reach platform services; a self-hosted/standalone data plane (recommended for this module) is urgent and aligns with Phase 1.</p>
+<hr />
+<h2>3. Repository Structure</h2>
+<pre><code>Kashef App/
+├── index.html
+├── package.json / package-lock.json
+├── vite.config.js / tailwind.config.js / postcss.config.js
+├── .env / .env.example / .gitignore
+├── README.md
+├── public/                      # static assets, fonts, icons, sw.js, manifest
+│   ├── fonts/ (self-hosted)
+│   ├── icons/, kashif-logo.png, manifest.json, sw.js
+│   └── favicon*.png
+├── src/
+│   ├── App.jsx                  # router, shell, nav, role guards
+│   ├── main.jsx
+│   ├── index.css
+│   ├── constants.js             # SUBSTANCES, TEST_CARDS, profiles, statuses, etc.
+│   ├── data.js                  # seed + case/result/comment/report functions
+│   ├── finance.js
+│   ├── results.js
+│   ├── intake.js
+│   ├── seed/                    # seed JSONs (labCases, labResults, …, substances)
+│   ├── components/              # MapView, Chart, BarcodeScanner, ui.jsx, …
+│   ├── pages/                   # Dashboard, Cases, CaseDetail, Statistics, …
+│   └── lib/                     # db, local/db + idb, useLive, maps, docs, spreadsheet, …
+└── _exported_data/              # seed exports (CSV + JSON) — NOT the live DB
+</code></pre>
+<p>There is <strong>no <code>docs/</code> directory</strong>, no migrations directory, and no server-side code (no <code>server/</code>, no <code>api/</code>, no <code>prisma/</code>, no <code>knex/</code>, no <code>ormconfig</code>). All code is client-side. The only "database" is IndexedDB in the user's browser/device.</p>
+<hr />
+<h2>4. Existing Database Assessment</h2>
+<p><strong>Engine:</strong> IndexedDB, local to each browser/profile. No server schema, migrations, or ORM exist. <code>src/lib/db.js</code> (the public surface used by pages) re-exports <code>src/lib/local/db.js</code>; the <code>db</code> object exposes:</p>
+<ul>
+<li><code>insertShared / insertManyShared</code></li>
+<li><code>selectShared / selectAllShared / getShared</code></li>
+<li><code>updateShared / upsertShared / deleteShared</code></li>
+<li><code>incrementShared</code></li>
+<li><code>countShared / groupByShared / searchShared</code></li>
+<li><code>batch / history</code></li>
+<li><code>subscribe</code> (no-op stub)</li>
+</ul>
+<p><strong>Key property of the storage model:</strong> records are stored as <code>{ _collection, id, createdAt, updatedAt, _groupId, _createdBy, ...fields }</code> in a single <code>rows</code> object store keyed by <code>[collection, id]</code>. Collections are implicit (the <code>_collection</code> field), not physical tables.</p>
+<p><strong>Relevant "tables"/"collections" and their fields (as observed in <code>src/seed/*.json</code>):</strong></p>
+<h3>labCases (<code>_collection: 'labCases'</code>, store <code>rows</code>)</h3>
+<p>Observed fields in <code>labCases.json</code>:
+- <code>id</code>, <code>createdAt</code>, <code>updatedAt</code>, <code>visibility</code>, <code>groupId</code>, <code>_createdBy</code>
+- <code>notes</code>, <code>caseNo</code>, <code>internalId</code>, <code>serial</code>, <code>serialPeriod</code>, <code>reportNo</code>
+- <code>gender</code>, <code>patientName</code>, <code>patientAge</code>, <code>nationalId</code>, <code>patientAge</code>
+- <code>status</code> (draft / results_entered / reviewed / approved)
+- <code>regDate</code>, <code>submittedAt</code>, <code>submittedByName</code>, <code>resultsStatus</code>
+- <code>batchId</code>, <code>batchNo</code>, <code>org</code>, <code>refNo</code>, <code>refDate</code>
+- <code>samples</code> (array, e.g. <code>["بول"]</code>)
+- <code>authority</code> (مدني / نيابة / طوارئ)
+- <code>testIds</code> (array)
+- <code>summary</code> (nested aggregate: <code>total</code>, <code>pending</code>, <code>recorded</code>, <code>valid</code>, <code>invalid</code>, <code>negative</code>, <code>positive</code>, <code>inconclusive</code>, <code>notPerformed</code>, <code>positiveList[]</code>)
+- <code>approvedAt</code>, <code>approvedBy</code></p>
+<h3>labResults (<code>_collection: 'labResults'</code>)</h3>
+<p>Observed fields in <code>labResults.json</code>:
+- <code>caseId</code>, <code>substanceCode</code>, <code>group</code>, <code>nameEn</code>, <code>nameAr</code>, <code>method</code>, <code>result</code> (positive/negative/inconclusive/invalid/not_performed), <code>remark</code>, <code>frozen</code>, <code>testCodes[]</code>, <code>resultAt</code>, <code>resultBy</code>, <code>createdAt</code>, <code>updatedAt</code>, <code>_groupId</code>, <code>_createdBy</code></p>
+<h3>labComments (<code>_collection: 'labComments'</code>)</h3>
+<ul>
+<li><code>caseId</code>, <code>text</code>, <code>ruleId</code>, <code>approved</code>, <code>createdAt</code>, <code>updatedAt</code>, <code>_createdBy</code>, <code>approvedByName</code></li>
+</ul>
+<h3>labReports (<code>_collection: 'labReports'</code>)</h3>
+<ul>
+<li><code>caseId</code>, <code>internalId</code>, <code>reportNo</code>, <code>generatedAt</code>, <code>snapshot</code> (nested <code>lab</code>, <code>case</code>, <code>results[]</code>, <code>comments[]</code>)</li>
+</ul>
+<h3>labConfig (<code>_collection: 'labConfig'</code>)</h3>
+<ul>
+<li><code>id</code> = <code>lab</code> / <code>numbering</code> / <code>options</code> / <code>profiles</code>; <code>data</code> = nested config object</li>
+</ul>
+<h3>labCounters (<code>_collection: 'labCounters'</code>)</h3>
+<ul>
+<li><code>id</code> = <code>counter-&lt;period&gt;</code> (e.g. <code>counter-2026-11</code>), <code>period</code>, <code>last</code></li>
+</ul>
+<h3>substances (<code>_collection: 'substances'</code>)</h3>
+<ul>
+<li>Seeded from <code>SUBSTANCES</code> in <code>constants.js</code>; fields <code>code</code>, <code>group</code>, <code>tests[]</code>, <code>nameAr</code>, <code>nameEn</code>.</li>
+</ul>
+<p><strong>Primary/foreign keys:</strong> No enforced keys in IndexedDB. <code>labResults.caseId</code> → <code>labCases.id</code> is the only relationship, and it is semantic only. Unique constraints are enforced client-side (e.g., <code>addResultRows</code> dedups by <code>substanceCode</code> within a case). The only ID bookkeeping is the <code>labCounters</code> "counter-<period>" row used to mint <code>reportNo</code>.</p>
+<p><strong>Indexes:</strong> None declared. <code>groupByShared</code> / <code>selectShared</code> do in-memory filters + sorts across the full collection (client-side <code>rowsFor</code>). Performance degrades as data grows (see §14).</p>
+<p><strong>Data integrity constraints:</strong> Business rules live in application code (<code>data.js</code>), not the storage layer:
+- <code>labResults</code> dedup by <code>caseId + substanceCode</code>
+- <code>reportNo</code> minted from an atomic increment of <code>labCounters.last</code> (<code>takeReportNumber</code>)
+- <code>addResultRows</code> skips already-existing substances
+- <code>summarizeResults</code> derives counts from <code>result</code> field; <code>not_performed</code> and empty <code>result</code> are <strong>not</strong> treated as negative
+- <code>pending</code>/<code>inconclusive</code>/<code>invalid</code> are never collapsed into "negative"</p>
+<p><strong>Missing fields relevant to surveillance (to be added by the module):</strong>
+- Administrative governance: <strong>governorate → markaz → city</strong> (no existing field)
+- Source taxonomy: <strong>surveillance source</strong> (existing lab record vs. manual aggregate) — no existing field
+- Result provenance: <code>method</code> exists, but no <strong>test-panel</strong>, <strong>confirmatory vs. screening</strong> flag, or <strong>specimen type</strong> beyond <code>samples</code>
+- Privacy: no <strong>data-quality flags</strong>, no <strong>cell-size / suppression</strong> markers, no <strong>source record id</strong> linking back to an individual case
+- Temporal: no per-day or per-week granular observation timestamps for early-warning (only <code>regDate</code> and <code>resultAt</code>)
+- Entity: no standalone <strong>substance detection event</strong> entity with <code>quantity</code>, <code>concentration</code>, <code>method</code>, <code>confirmatory</code> flag</p>
+<hr />
+<h2>5. Existing Data Mapping</h2>
+<p>The module reuses the <strong>lab result as the atomic detection event</strong>. The mapping between existing concepts and the proposed surveillance model:</p>
+<table>
+<thead>
+<tr>
+<th>Existing concept</th>
+<th>Proposed surveillance role</th>
+<th>Existing fields used</th>
+<th>New fields proposed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>labCases</code></td>
+<td><strong>Individual case</strong> (source B: manual aggregate entries are anonymous; source A cases stay individual but are <strong>not geocoded</strong>, only linked to admin area)</td>
+<td><code>id</code>, <code>reportNo</code>, <code>regDate</code>, <code>status</code>, <code>authority</code>, <code>samples</code></td>
+<td><code>surveillanceSource: 'lab_record' \| 'manual'</code>, <code>adminAreaId</code>, <code>groupCount</code> (number of distinct substances detected)</td>
+</tr>
+<tr>
+<td><code>labResults</code></td>
+<td><strong>Detection event / element of <code>SurveillanceSourceRecords</code></strong></td>
+<td><code>substanceCode</code>, <code>result</code>, <code>method</code>, <code>testCodes</code>, <code>caseId</code>, <code>resultAt</code></td>
+<td><code>sourceId</code> (link to source), <code>sourceType</code> ('lab_record' | 'manual'), <code>confirmatory</code> (bool, default false for screening/immuno), <code>groupCount</code></td>
+</tr>
+<tr>
+<td><code>labComments</code></td>
+<td><strong>Alert/notification source</strong> + manual-entry provenance</td>
+<td><code>caseId</code>, <code>ruleId</code>, <code>approved</code>, <code>text</code></td>
+<td>reuse for <code>AlertInvestigations</code> notes</td>
+</tr>
+<tr>
+<td><code>labReports</code></td>
+<td><strong>De-identified export snapshot</strong></td>
+<td><code>snapshot.case</code>, <code>results[]</code></td>
+<td>reuse for aggregate export (never individual)</td>
+</tr>
+<tr>
+<td><code>labConfig</code></td>
+<td><strong>Surveillance config</strong>: thresholds, suppression rules, alert-rule catalog, admin-area hierarchy</td>
+<td><code>lab</code>, <code>numbering</code>, <code>options</code>, <code>profiles</code></td>
+<td><code>surveillanceRules</code>, <code>alertRules</code>, <code>smallCellThreshold</code></td>
+</tr>
+<tr>
+<td><code>substances</code></td>
+<td><strong>SubstanceCatalog</strong></td>
+<td><code>code</code>, <code>group</code>, <code>tests[]</code>, <code>nameAr</code>, <code>nameEn</code></td>
+<td>add <code>category</code> (drug/toxin/metal/etc.), <code>typicalSampleType</code></td>
+</tr>
+<tr>
+<td><code>labCounters</code></td>
+<td><strong>Renewable series for aggregate counters</strong> (needed for trends)</td>
+<td><code>period</code>, <code>last</code></td>
+<td>add <code>series</code> = <code>daily</code>/<code>weekly</code>/<code>monthly</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Mapping rules to preserve:</strong>
+1. <strong>Pending, invalid, inconclusive are never negative.</strong> Existing <code>summarizeResults</code> already enforces this; the module must re-use that function and must not merge <code>inconclusive</code> into <code>negative</code>.
+2. <strong>Screening-positive ≠ confirmatory-positive.</strong> <code>labResults.result === 'positive'</code> is a generic flag; the module must add a <code>confirmatory</code> field and never add a screening-positive to "confirmed positive" counts. Sources A and B remain distinguishable via <code>sourceType</code>.
+3. <strong>Individual addresses are never geocoded or exposed.</strong> Geography attaches to the <em>case</em>, never to an address string. Individual-level markers are disabled for surveillance views; only aggregated counts per administrative unit appear.</p>
+<hr />
+<h2>6. Existing Component Reuse Assessment</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Path</th>
+<th>Current purpose</th>
+<th>Functional?</th>
+<th>Reusable?</th>
+<th>Required modifications</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MapView.jsx</code></td>
+<td><code>src/components/MapView.jsx</code></td>
+<td>Leaflet map with markers, popups, click handlers</td>
+<td>Yes</td>
+<td><strong>Directly reusable</strong> for the geo dashboard</td>
+<td>Add <strong>no-marker aggregate mode</strong> (choropleth/heat layer), admin-unit selection, source filtering; decouple from <code>db</code> so the dashboard calls <code>db</code> for aggregate rows</td>
+</tr>
+<tr>
+<td><code>Chart.jsx</code> + <code>svg-charts.js</code></td>
+<td><code>src/components/Chart.jsx</code>, <code>src/lib/svg-charts.js</code></td>
+<td>SVG bar/hbar/donut/line</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for trends, age/gender, substance frequency</td>
+<td>Wrap as donut/bar for per-governorate counts; support stacked/time-series series</td>
+</tr>
+<tr>
+<td><code>Statistics.jsx</code></td>
+<td><code>src/pages/Statistics.jsx</code></td>
+<td>Local stats + Excel/JSON export</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> as the analytics shell</td>
+<td>Rework queries to aggregate from surveillance entities; restrict export to de-identified aggregates</td>
+</tr>
+<tr>
+<td><code>docs.js</code> (PDF/PPTX/DOCX/XLSX)</td>
+<td><code>src/lib/docs.js</code></td>
+<td>Server-side document generation</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for official bulletins/reports</td>
+<td>Create aggregate-only report specs; never pass individual records</td>
+</tr>
+<tr>
+<td><code>spreadsheet.js</code> (readSpreadsheet)</td>
+<td><code>src/lib/spreadsheet.js</code></td>
+<td>Server-side parse of uploaded .xlsx/.csv</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for manual aggregate <strong>import</strong> (source B)</td>
+<td>Required for manual aggregate data entry UI</td>
+</tr>
+<tr>
+<td><code>download.js</code></td>
+<td><code>src/lib/download.js</code></td>
+<td>File download</td>
+<td>Yes</td>
+<td><strong>Reusable</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>auth.js</code> + <code>local/auth</code></td>
+<td><code>src/lib/auth.js</code>, <code>src/lib/local/auth</code></td>
+<td>Auth</td>
+<td>Yes</td>
+<td><strong>Reusable</strong></td>
+<td>Add <code>surveillance</code> scope/role guards in Phase 1</td>
+</tr>
+<tr>
+<td><code>useOffline.js</code></td>
+<td><code>src/lib/useOffline.js</code></td>
+<td>Offline</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> as the sync backbone for aggregates</td>
+<td>Required for synchronized manual aggregates</td>
+</tr>
+<tr>
+<td><code>docs.js</code> <code>pdfFromElement</code></td>
+<td><code>src/lib/docs.js</code></td>
+<td>On-screen element → PDF</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for printable reporting sheets</td>
+<td></td>
+</tr>
+<tr>
+<td><code>MapView</code> (react-leaflet)</td>
+<td><code>src/components/MapView.jsx</code></td>
+<td>Leaflet core</td>
+<td>Yes</td>
+<td>N/A (leaflet already used)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>TeamAdmin</code></td>
+<td><code>src/components/TeamAdmin.jsx</code></td>
+<td>Role management</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for surveillance role grants</td>
+<td>Add <code>surveillance_admin</code> role</td>
+</tr>
+<tr>
+<td><code>CaseDetail</code>, <code>ResultsTable</code>, <code>ResultToggle</code></td>
+<td><code>src/components/*.jsx</code></td>
+<td>Case result UX</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for source-A detail</td>
+<td>Must add <code>confirmatory</code> + <code>sourceType</code> controls</td>
+</tr>
+<tr>
+<td><code>AuditLog</code></td>
+<td><code>src/pages/AuditLog.jsx</code></td>
+<td>Local audit log</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> as visual proof of local logging</td>
+<td>Upgrade to shared <code>SurveillanceAuditLogs</code></td>
+</tr>
+<tr>
+<td><code>Intake</code>, <code>IntakeBatch</code>, <code>NewCase</code></td>
+<td><code>src/pages/*.jsx</code></td>
+<td>Case intake</td>
+<td>Yes</td>
+<td><strong>Reusable</strong> for manual-aggregate entry UI</td>
+<td>Add source-type + administrator area pickers</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Components NOT in the repo (do not fabricate):</strong> no existing geocoding admin-ui, no choropleth, no suppression rule editor, no alert-rule builder, no HWY+ / Cusum chart. These are new build items (§12, §17).</p>
+<hr />
+<h2>7. Geographic Data Requirements</h2>
+<p>Compliance constraints (<strong>hard requirements</strong>):</p>
+<ol>
+<li><strong>Geographic scope is Egypt only</strong>, hierarchical: <strong>Governorate → Markaz (district) → City / approved locality</strong>.</li>
+<li><strong>Verified administrative references only.</strong> Geocoding must <strong>not</strong> be used to resolve individual patient addresses. Individual-level markers are <strong>never</strong> shown on the surveillance map. Only <strong>aggregated counts</strong> per administrative unit are mapped.</li>
+<li>Source A (lab records) attaches geography at the <strong>case/area level</strong>, not the address level. Source B (manual aggregates) is entered <strong>directly</strong> as counts per administrative unit; it has no individual-level data by definition.</li>
+</ol>
+<p><strong>Data that must exist before the dashboard can render:</strong></p>
+<ul>
+<li>A <strong>governorate → markaz → city</strong> reference table with ISO-compatible Egyptian administrative codes (CIA World Factbook / CAPMAS / official open databases) — <strong>must be external reference data, manually vetted</strong>; the app must not geocode on demand.</li>
+<li>Optional: <strong>region geojson</strong> (Egypt governorate → markaz → city boundaries) for choropleth rendering. Leaflet with OSM tiles already gives base maps; boundary polygons are the only new geospatial asset needed.</li>
+<li><strong>Source differentiation</strong> retained through <code>sourceType</code> on every surveillance record.</li>
+</ul>
+<p><strong>Verified references (recommended sources):</strong> CAPMAS (Central Agency for Public Mobilization and Statistics) administrative divisions; Egyptian government open data portals; UN OCHA/gazetteer. A local, versioned reference file (e.g., <code>src/lib/admin-egypt.json</code>) should be checked into the repo (without any individual-level or address data) and treated as a controlled reference that a lab admin can replace.</p>
+<hr />
+<h2>8. Privacy &amp; Security Assessment</h2>
+<h3>Baseline strengths already present</h3>
+<ul>
+<li><strong>Role-based access control</strong> exists (<code>ROLES</code>, <code>ROLE_LABEL</code>, <code>App.jsx</code> <code>allow()</code> guards).</li>
+<li><strong>Local-first design</strong> means no individual-level data is ever transmitted unless the operator explicitly opts into a shared data plane — a strong default posture.</li>
+<li><strong>Audit logging exists</strong> (<code>db.history</code>, <code>AuditLog</code> page).</li>
+<li><strong>National ID masking</strong> is implemented (<code>maskNationalId</code> in <code>data.js</code>).</li>
+<li><strong>Export privacy</strong>: <code>Statistics.jsx</code> already masks the national ID by default; backup JSON is <code>private: true</code> in storage.</li>
+</ul>
+<h3>Gaps against the assessment checklist</h3>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Status</th>
+<th>Gap</th>
+<th>Recommended mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RBAC</td>
+<td>Partial</td>
+<td>Roles are flat, no <code>surveillance_*</code> scope, no row-level source filtering</td>
+<td>Add <code>surveillance_admin</code> + <code>surveillance_viewer</code> roles; gate surveillance routes</td>
+</tr>
+<tr>
+<td>Least privilege</td>
+<td>Partial</td>
+<td>No per-entity permissions (e.g., only source-A aggregates viewable)</td>
+<td>Row/column-level RBAC on surveillance entities in Phase 2</td>
+</tr>
+<tr>
+<td>Data minimization</td>
+<td><strong>Critical gap</strong></td>
+<td>Individual records can be exported (Excel/JSON already do); geo dashboard would attach admin area to cases</td>
+<td>Enforce a <strong>surveillance-only export</strong> that carries no individual identifiers; audit trail for any export</td>
+</tr>
+<tr>
+<td>Separation of patient records ↔ aggregates</td>
+<td>Partial</td>
+<td>No distinct surveillance entity separation yet</td>
+<td>New entities (<code>SurveillanceAggregates</code>, <code>ManualSurveillanceEntries</code>) isolated from lab <code>labCases</code>/<code>labResults</code></td>
+</tr>
+<tr>
+<td>Small-cell suppression</td>
+<td>Not implemented</td>
+<td>No suppression logic exists</td>
+<td>Implement small-cell suppression (target: <strong>&lt;5 observations</strong>, configurable stricter thresholds)</td>
+</tr>
+<tr>
+<td>Complementary suppression</td>
+<td>Not implemented</td>
+<td>No overlap/anomaly suppression</td>
+<td>Detect overlapping filters that inflate counts; suppress or flag</td>
+</tr>
+<tr>
+<td>Export privacy</td>
+<td>Partial</td>
+<td>Bulk Excel/JSON export exposes individuals</td>
+<td>Add an explicit <strong>de-identified export</strong> path that only exposes aggregates</td>
+</tr>
+<tr>
+<td>Audit logging</td>
+<td>Partial</td>
+<td>Local-only, not shared</td>
+<td>Upgrade to shared <code>SurveillanceAuditLogs</code></td>
+</tr>
+<tr>
+<td>Secure API authorization</td>
+<td>Not yet applicable</td>
+<td>No server API exists today</td>
+<td>When the data plane is added, use short-lived tokens, RLS, and never client-issued admin keys</td>
+</tr>
+<tr>
+<td>Inference attack (overlapping filters)</td>
+<td>Not addressed</td>
+<td>Aggregation across overlapping admin levels can re-identify</td>
+<td>Statistical disclosure control (suppression + threshold) + access logging</td>
+</tr>
+</tbody>
+</table>
+<h3>Small-cell suppression (target)</h3>
+<blockquote>
+<p><strong>Initial target: fewer than 5 observations</strong> per cell, with configurable stricter thresholds.<br />
+Threshold alone does <strong>not</strong> guarantee anonymization — disclosure can still occur via combination attacks (small-cell suppression is necessary, not sufficient). <strong>Mitigations:</strong>
+- Suppress any cell with observation count &lt; N (configurable, default 5).
+- Complementary suppression: flag overlapping cells that, when combined, can infer a specific individual (e.g., "one person in a tiny markaz with a rare substance").
+- <strong>Statistical review signals only</strong>: alerts are pre-declaration signals; human expert review is mandatory.
+- Never cross the boundary: provide only <strong>aggregate</strong> numbers, never individual-level rows, in surveillance views.</p>
+</blockquote>
+<h3>Inference attacks through overlapping filters</h3>
+<p>The UI must not allow a chain of overlapping filters that collapses an aggregate to a single individual (e.g., filter by governorate → markaz → city → substance → date → source). <strong>Mitigation:</strong> hard-cap the number of filter dimensions; monitor filter-size after each selection; refuse selections that would reduce an aggregate below the suppression threshold; log all surveillance queries for audit.</p>
+<hr />
+<h2>9. Statistical Architecture Assessment</h2>
+<p><strong>Current tech stack</strong> (<code>React</code> + local <code>IndexedDB</code> + <strong>no server computation</strong>): all aggregation is <strong>client-side in memory</strong> (<code>groupByShared</code>, <code>countShared</code> iterate the full collection). This is acceptable <strong>only</strong> for small datasets and is the single biggest architectural risk for surveillance.</p>
+<p><strong>Requirements to support:</strong> server-side aggregation, time-series analysis, positivity-rate calculations, historical baselines, Poisson/negative-binomial models, control charts, EWMA/CUSUM.</p>
+<p><strong>What's practical today:</strong> nothing server-side exists. The module must <strong>add</strong> a data plane (recommended: <strong>Supabase Postgres + PostGIS</strong>, reusing the existing <code>supabase-js</code> dependency and the <code>_supabase-token.js</code> token layer). Upgrading from local IndexedDB → Supabase Postgres is the <strong>lowest-risk upgrade path</strong> because:
+- The <code>db</code> public surface (<code>insertShared</code>, <code>selectShared</code>, <code>groupByShared</code>, <code>countShared</code>) can be swapped; pages do not change.
+- <code>_supabase-token.js</code> already manages JWTs, refresh, guest-token, and realtime; it is the bridge.
+- <code>_supabase-token.js</code> already handles the app's cell/key model.</p>
+<p><strong>Statistical model recommendations (practical for the current scale + future):</strong></p>
+<ol>
+<li><strong>Server-side aggregation layer</strong> (Postgres): <code>groupBy</code> over a date-truncated dimension, e.g. daily aggregates per governorate → later weekly/monthly. This is the "server-side aggregation" prerequisite for everything else.</li>
+<li><strong>Positivity rate</strong> = confirmed_positives / (confirmed_positives + confirmed_negatives), <strong>never</strong> including screening positives, never including pending/invalid/inconclusive.</li>
+<li><strong>Historical baselines</strong>: maintain a per-substance/per-governorate rolling baseline (e.g., prior 28/90-day mean). Below a minimum cell size, <strong>do not compute a rate</strong> (insufficient data).</li>
+<li><strong>Poisson / Negative Binomial</strong>: these require enough events that the distribution is estimable. <strong>Do not recommend deploying a model</strong> until the baseline cell-size requirement is met and assumptions are checked. The data will start sparse; Poisson/NB are <strong>medium-term</strong> capabilities.</li>
+<li><strong>Control charts / EWMA/CUSUM</strong>: only if the rate series is monthly+ with a stable baseline; otherwise <strong>statistical-control signals are not appropriate</strong> at small cell sizes.</li>
+<li><strong>Practical sequencing:</strong> daily/weekly counts → <strong>rate dashboards</strong> → <strong>baselines</strong> → <strong>control limits</strong> → <strong>Poisson/NB alerts</strong>. Each stage gates on a minimum-data rule.</li>
+</ol>
+<p><strong>Statistical guardrails (hard rules to encode in the UI/business logic):</strong>
+- Never display a rate where the denominator is below the minimum cell size.
+- Never merge <code>screening</code>-positive with <code>confirmatory</code>-positive counts.
+- Never treat <code>inconclusive</code>/<code>invalid</code>/<code>not_performed</code> as negative.
+- Alert is a <strong>statistical review signal</strong>, not an outbreak declaration; <strong>human expert review mandatory</strong>.
+- Suppression must guarantee the displayed numbers cannot be re-identified (see §8).</p>
+<hr />
+<h2>10. Proposed Geo-Radar Data Model</h2>
+<p>The module introduces <strong>surveillance-specific entities</strong> that sit <strong>on top of</strong> the existing lab records — they do <strong>not</strong> replace them. Existing lab records (source A) remain individual; they are linked to administrative areas and re-aggregated. Source B (manual aggregates) is stored separately and is fully anonymized by construction.</p>
+<h3>1. AdministrativeAreas</h3>
+<p>Standard Egyptian administrative hierarchy.
+- <strong>Purpose:</strong> verified reference of governorate → markaz → city; the map's geographic domain.
+- <strong>Important fields:</strong> <code>id</code>, <code>level</code> (<code>governorate</code>/<code>markaz</code>/<code>city</code>), <code>code</code> (CAPMAS-style), <code>nameAr</code>, <code>nameEn</code>, <code>parentId</code> (null for governorate), <code>centroidLat</code>/<code>centroidLng</code> (optional, for map centering only), <code>metadata</code> (CSV for reference boundaries).
+- <strong>Relationships:</strong> <code>parentId</code> → itself (self-referencing hierarchy); many surveillance records reference <code>governorateId</code>/<code>markazId</code>/<code>cityId</code>.
+- <strong>Indexes:</strong> <code>code</code> (unique), <code>parentId</code> + <code>level</code>, <code>nameAr</code> (trigram/hash for search).
+- <strong>Privacy implications:</strong> reference data only; contains <strong>no</strong> individual data. Fine to share within the lab.
+- <strong>Required?</strong> <strong>Yes</strong> — it is the map's "grid."</p>
+<h3>2. SubstanceCatalog</h3>
+<p>Extends the existing <code>SUBSTANCES</code> list in <code>constants.js</code> (100+ substances) with programmatic fields.
+- <strong>Purpose:</strong> controlled vocabulary of detected substances; drives filtering and alerts.
+- <strong>Important fields:</strong> <code>code</code> (PK, matching existing <code>substances.code</code>), <code>nameAr</code>, <code>nameEn</code>, <code>group</code>, <code>category</code> (drug/toxin/metal/therapeutic/etc.), <code>typicalSampleType</code>, <code>confirmatoryMethods[]</code> (methods that produce confirmatory results).
+- <strong>Relationships:</strong> one-to-many <code>SurveillanceSourceRecords.substanceCode</code> → this table.
+- <strong>Indexes:</strong> <code>code</code> (unique), <code>group</code>, <code>category</code>.
+- <strong>Privacy implications:</strong> none beyond the lab's own catalog.
+- <strong>Required?</strong> <strong>Yes</strong> (already mostly present in <code>constants.js</code>; formalize as a table).</p>
+<h3>3. SurveillanceSourceRecords</h3>
+<p>The unified "observation event" lineage: for source A it's derived from <code>labResults</code>; for source B it's a manual aggregate event.
+- <strong>Purpose:</strong> keeps source A (individual-linked) and source B (manual aggregate) <strong>distinguishable</strong>.
+- <strong>Important fields:</strong> <code>id</code>, <code>sourceType</code> (<code>lab_record</code> | <code>manual</code>), <code>caseId</code> (nullable — only for <code>lab_record</code>), <code>governorateId</code>, <code>markazId</code>, <code>cityId</code>, <code>substanceCode</code>, <code>method</code>, <code>result</code>, <code>confirmatory</code> (bool; false for screening), <code>obsCount</code> (integer count of underlying observations; 1 for lab_record, n for manual), <code>createdAt</code>, <code>updatedAt</code>, <code>sourceId</code> (link back to the originating entity).
+- <strong>Relationships:</strong> <code>substanceCode</code> → <code>SubstanceCatalog</code>; admin IDs → <code>AdministrativeAreas</code>; for <code>lab_record</code>, <code>caseId</code> → <code>labCases</code>.
+- <strong>Indexes:</strong> <code>(sourceType, createdAt)</code>; <code>(governorateId, substanceCode, createdAt)</code>.
+- <strong>Privacy implications:</strong> for <code>lab_record</code>, keep <code>caseId</code> <strong>non-displayed</strong> in surveillance views; for <code>manual</code>, <code>obsCount</code> is already aggregate. <strong>Never</strong> join <code>manual</code> back to individuals.
+- <strong>Required?</strong> <strong>Yes</strong> — it is the provenance lever for source differentiation.</p>
+<h3>4. SurveillanceAggregates</h3>
+<p>Pre-computed, time-truncated aggregate cells (the cells the map and charts render).
+- <strong>Purpose:</strong> fast, immutable-at-write aggregate views for the geo dashboard.
+- <strong>Important fields:</strong> <code>governorateId</code>, <code>markazId</code>, <code>cityId</code>, <code>substanceCode</code> (nullable), <code>date</code> (truncated day/week/month, a <code>date_trunc</code> column), <code>sourceType</code>, <code>obsCount</code>, <code>confirmedPositiveCount</code>, <code>confirmedNegativeCount</code>, <code>screeningPositiveCount</code>, <code>inconclusiveCount</code>, <code>negativeCount</code> (excluding screening), <code>computedAt</code>, <code>status</code> (<code>valid</code>/<code>suppressed</code>/<code>missing</code>).
+- <strong>Relationships:</strong> many-to-one admin + substance; also <code>sourceType</code>.
+- <strong>Indexes:</strong> composite <code>(date, governorateId)</code> with <code>substanceCode</code> included; <code>(date, sourceType)</code> for cross-source comparison.
+- <strong>Privacy implications:</strong> this is the <strong>only</strong> table shown to the map/charts. <strong>Cell suppression</strong> must be applied on write or read (set <code>status='suppressed'</code> when count &lt; threshold).
+- <strong>Required?</strong> <strong>Yes</strong> — without precomputed aggregates, the UI would aggregate live and risk <code>N+1</code>/performance issues and inconsistent numbers.</p>
+<h3>5. ManualSurveillanceEntries</h3>
+<p>Entry for source B: manual, anonymized, aggregate surveillance statistics.
+- <strong>Purpose:</strong> allow manual entry of aggregate surveillance numbers (e.g., from CAPMAS or manual weekly tallies) that is clearly separated from individual lab records.
+- <strong>Important fields:</strong> <code>entryId</code>, <code>governorateId</code>/<code>markazId</code>/<code>cityId</code>, <code>date</code> (truncated), <code>substanceCode</code> (nullable), <code>obsCount</code>, <code>confirmedPositiveCount</code>, <code>confirmedNegativeCount</code>, <code>source</code> (string describing the manual source), <code>notes</code>, <code>createdAt</code>/<code>updatedAt</code>, <code>approved</code> (bool).
+- <strong>Relationships:</strong> to <code>AdministrativeAreas</code> + <code>SubstanceCatalog</code>.
+- <strong>Privacy implications:</strong> <strong>fully anonymized by construction</strong> — no individual link. This is the safest source to expose widely.
+- <strong>Required?</strong> <strong>Yes</strong> — it realizes "source B" separation and gives the module a non-lab data path.</p>
+<h3>6. AlertRules</h3>
+<p>Configurable detection rules.
+- <strong>Purpose:</strong> define what counts as an early-warning statistical signal.
+- <strong>Important fields:</strong> <code>ruleId</code>, <code>nameAr</code>, <code>substanceCode</code> (nullable), <code>governorateId</code>/<code>markazId</code>/<code>cityId</code> (nullable = global), <code>operator</code> (<code>gt</code>/<code>lt</code>/<code>change_from_baseline</code>), <code>threshold</code>, <code>window</code> (<code>daily</code>/<code>weekly</code>/<code>monthly</code>), <code>comparison</code> (<code>vs_previous_period</code>/<code>vs_baseline</code>), <code>severity</code>, <code>notificationTo</code> (array of role/email), <code>active</code>, <code>createdAt</code>, <code>updatedBy</code>.
+- <strong>Relationships:</strong> to <code>SubstanceCatalog</code> + <code>AdministrativeAreas</code>.
+- <strong>Privacy implications:</strong> rules are config only.
+- <strong>Required?</strong> <strong>Yes</strong> — needed for Phase 4 alerts.</p>
+<h3>7. SurveillanceAlerts</h3>
+<p>Evaluated/active alert instances.
+- <strong>Purpose:</strong> persisted list of statistical review signals, <strong>never</strong> outbreak declarations.
+- <strong>Important fields:</strong> <code>alertId</code>, <code>ruleId</code>, <code>anchor</code> (date + area), <code>metric</code> (e.g., "positivity_rate"), <code>observed</code>, <code>expected</code>/<code>baseline</code>, <code>zScore</code>/<code>pValue</code> (optional, if computable), <code>generatedAt</code>, <code>status</code> (<code>active</code>/<code>reviewed</code>/<code>acknowledged</code>/<code>closed</code>), <code>reviewerId</code>, <code>reviewNote</code>, <code>createdAt</code>, <code>updatedAt</code>.
+- <strong>Relationships:</strong> to <code>AlertRules</code>; <code>reviewerId</code> → user.
+- <strong>Privacy implications:</strong> none beyond the alert config.
+- <strong>Required?</strong> <strong>Yes</strong> — needed for Phase 4.</p>
+<h3>8. AlertInvestigations</h3>
+<p>Human expert review workflow for each alert.
+- <strong>Purpose:</strong> mandate human review of every alert before any public declaration.
+- <strong>Important fields:</strong> <code>investigationId</code>, <code>alertId</code> → <code>SurveillanceAlerts</code>, <code>reviewerId</code>, <code>status</code> (<code>open</code>/<code>in_progress</code>/<code>resolved</code>/<code>escalated</code>), <code>findings</code>, <code>conclusion</code> (<code>confirmed_outbreak</code> | <code>false_alarm</code> | <code>insufficient_data</code>), <code>actionedBy</code>, <code>actionedAt</code>, <code>createdAt</code>, <code>updatedAt</code>.
+- <strong>Relationships:</strong> to <code>SurveillanceAlerts</code>; <code>reviewerId</code> → user.
+- <strong>Privacy implications:</strong> none.
+- <strong>Required?</strong> <strong>Yes</strong> — enforces the mandatory-human-review requirement.</p>
+<h3>9. DataQualityLogs</h3>
+<p>Observations of data quality (missing admin area, invalid result, suppressed cell, etc.).
+- <strong>Purpose:</strong> track and report on the quality/maintenance of the surveillance dataset.
+- <strong>Important fields:</strong> <code>logId</code>, <code>recordId</code> (optional), <code>recordType</code>, <code>issue</code> (<code>missing_area</code> | <code>invalid_result</code> | <code>suppressed_cell</code> | <code>missing_confirmatory</code> | <code>timestamp_inconsistent</code>), <code>detail</code>, <code>severity</code>, <code>resolved</code>, <code>createdAt</code>, <code>updatedAt</code>, <code>attachedBy</code>.
+- <strong>Relationships:</strong> optional links to any surveillance entity.
+- <strong>Privacy implications:</strong> none.
+- <strong>Required?</strong> <strong>Recommended</strong> — data quality is a surveillance requirement.</p>
+<h3>10. SurveillanceAuditLogs</h3>
+<p>Shared, append-only audit trail for all surveillance reads/writes and disclosure events.
+- <strong>Purpose:</strong> replace local-only <code>db.history</code> with a shared audit log; records access to aggregate data.
+- <strong>Important fields:</strong> <code>auditId</code>, <code>actorId</code>, <code>action</code> (<code>select</code>/<code>insert</code>/<code>update</code>/<code>delete</code>/<code>export</code>/<code>suppress</code>), <code>targetType</code>, <code>targetId</code>, <code>filterSignature</code> (hash of the filter used — for inference tracking), <code>resultRowsAffected</code>, <code>assayedAt</code>, <code>createdAt</code>.
+- <strong>Relationships:</strong> actor → user.
+- <strong>Privacy implications:</strong> audit log is sensitive; <strong>protect it</strong> with its own RBAC and masking of actor names.
+- <strong>Required?</strong> <strong>Yes</strong> — audit logging is a hard requirement; must be shared.</p>
+<hr />
+<h2>11. Proposed API Architecture</h2>
+<p>The module does <strong>not</strong> add a new API; it upgrades the existing <code>db</code> surface (<code>src/lib/db.js</code> → <code>src/lib/supabase/db.js</code>) to a shared Postgres/Supabase plane while keeping the same surface. The new Supabase DB lives in a separate <strong>schema</strong> (e.g., <code>surveillance</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Proposed implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data plane</td>
+<td><strong>Supabase Postgres + PostGIS</strong> (reuse <code>@supabase/supabase-js</code> + <code>_supabase-token.js</code>; keep local-indexeddb as the offline cache/synced store).</td>
+</tr>
+<tr>
+<td>New collections/tables</td>
+<td>The 10 surveillance entities above (§10), in the <code>surveillance</code> schema.</td>
+</tr>
+<tr>
+<td>Local-first cache</td>
+<td>Keep <code>src/lib/local/db.js</code> (IndexedDB) as the offline store; add a sync layer (<code>useOffline.js</code> currently provides this) that upserts surveillance entities to Supabase.</td>
+</tr>
+<tr>
+<td>Server-side aggregation</td>
+<td>Postgres <code>date_trunc</code> + <code>group by</code> (e.g., daily per governorate) exposed as a PostgREST view or RPC.</td>
+</tr>
+<tr>
+<td>Raster/geo</td>
+<td>PostGIS <code>ST_SetSRID</code>/<code>ST_Contains</code> for governorate/markaz/city containment; leaflet for rendering.</td>
+</tr>
+<tr>
+<td>Auth</td>
+<td>Supabase JWT (via <code>_supabase-token.js</code>); RLS policies scoped to <code>groupId</code>, <code>sourceType</code>, role, and <code>*_id</code>.</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td>Same <code>push.js</code> channel; alert delivery through <code>SurveillanceAlerts</code> changes.</td>
+</tr>
+<tr>
+<td>API contract</td>
+<td><strong>No new endpoint surface required</strong> — the <code>db.js</code> re-export swap keeps pages unchanged; new RPCs are additive.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recommended new RPCs</strong> (additive, additive only to the <code>db</code> surface):
+- <code>surveillance.insert_manual_aggregate(entry)</code> — source B entry.
+- <code>surveillance.aggregate(governorateId, dateStart, dateEnd, {sourceType?, substanceCode?, resolution})</code> — live aggregation.
+- <code>surveillance.alert_rules.list_active()</code>, <code>surveillance.alerts.list_unreviewed()</code>.
+- <code>surveillance.suppress_cell(governorateId, substanceCode, date)</code> — cell-level suppression.
+- <code>surveillance.audit.list(filterSignature, from, to)</code>.</p>
+<hr />
+<h2>12. Proposed UI Structure</h2>
+<p>New routes (added to the existing router shell in <code>App.jsx</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Component</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/epidemic</code> (placeholder)</td>
+<td><code>GeoRadarDashboard</code></td>
+<td>Map + aggregate controls, source toggle, time range, governorate/markaz/city drill-down</td>
+</tr>
+<tr>
+<td><code>/epidemic/analysis</code></td>
+<td><code>AnalyticsPage</code></td>
+<td>Charts: counts, positivity rates, trends, by substance/area/date</td>
+</tr>
+<tr>
+<td><code>/epidemic/alerts</code></td>
+<td><code>AlertsPage</code></td>
+<td>List of <code>SurveillanceAlerts</code>, one-click "review" → <code>AlertInvestigations</code></td>
+</tr>
+<tr>
+<td><code>/epidemic/alerts/:id</code></td>
+<td><code>AlertInvestigation</code></td>
+<td>Human review form (mandatory); conclusion, findings, action</td>
+</tr>
+<tr>
+<td><code>/epidemic/manual</code></td>
+<td><code>ManualEntryPage</code></td>
+<td>Source B manual aggregate entry form</td>
+</tr>
+<tr>
+<td><code>/epidemic/manual/:id</code></td>
+<td><code>ManualEntryDetail</code></td>
+<td>Review/approve manual entries</td>
+</tr>
+<tr>
+<td><code>/epidemic/data-quality</code></td>
+<td><code>DataQualityPage</code></td>
+<td>Data quality log list and resolution</td>
+</tr>
+<tr>
+<td><code>/epidemic/diagnostics</code></td>
+<td><code>DiagnosticsPage</code></td>
+<td>Filter-size monitor, suppression status, cell-size validation</td>
+</tr>
+<tr>
+<td><code>/epidemic/settings</code></td>
+<td><code>SurveillanceSettingsPage</code></td>
+<td>Thresholds, alert rules, admin-area reference management</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Reused UI components:</strong> <code>MapView</code>, <code>Chart</code>, <code>Stat</code>, <code>SectionHeader</code>, <code>StatusPill</code>, <code>Toast</code>, <code>EmptyState</code>, <code>btn-*</code> styles from <code>components/ui.jsx</code>.</p>
+<p><strong>Layout notes:</strong>
+- RTL Arabic throughout (matching the app).
+- Dashboard strips (Stat cards + drill-down map + filters) mirror the existing <code>Dashboard.jsx</code> style.
+- Map must have <strong>two modes</strong>: "individual cases" (source A, with explicit user consent to show links to individuals — <strong>opt-in</strong>, default <strong>off</strong>) and "aggregate only" (source A + B, the default and the surveillance default).
+- Filters: governorate → markaz → city (hierarchical, not all independent), date range, source (A/B), substance, status. Each filter selection <strong>reduces</strong> the aggregate, and the UI shows the resulting cell count so the user sees when a filter becomes too small (see §14).</p>
+<hr />
+<h2>13. Dependency Requirements</h2>
+<p><strong>No new packages required to start.</strong> All needed client-side capabilities already exist:
+- Mapping: <code>leaflet</code> + <code>react-leaflet</code> (declared).
+- Charts: <code>Chart.jsx</code> + <code>svg-charts.js</code>.
+- Document export: <code>docs.js</code> (PDF/PPTX/DOCX/XLSX).
+- Spreadsheets: <code>spreadsheet.js</code> (parse uploaded files).
+- Download: <code>download.js</code>.
+- Storage/upload: <code>storage.js</code>.
+- Offline: <code>useOffline.js</code> + service worker.
+- Auth: existing <code>auth.js</code> + <code>_supabase-token.js</code> (for the Supabase upgrade path).</p>
+<p><strong>Dependencies to add in Phase 1–2</strong> (only, after approval):
+- <code>@supabase/supabase-js</code> — already declared (current version ^2.39.0).
+- <code>postgis</code> — server-side (operator's Postgres), not a client dependency.
+- <code>leaflet.heat</code> / <code>leaflet-choropleth</code> — for aggregate map layers (optional, CDN scripts).
+- <code>date-fns</code> — already declared, for date-truncation helpers.
+- Any new chart library if the on-device SVG chart is insufficient (low priority).</p>
+<p><strong>Critical environment change:</strong> <code>.env</code> currently points at Whacka's servers (<code>VITE_API_BASE=https://whacka.app</code>, <code>VITE_SUPABASE_URL=https://api.whacka.app</code>), and the README says those servers stop <strong>2026-12-16</strong>. The application will need a self-hosted/data-plane endpoint (or the operator's own Supabase) to keep running; this is a Phase 1 work item, not a code change.</p>
+<hr />
+<h2>14. Performance Considerations</h2>
+<ol>
+<li><strong>Aggregation is client-side now.</strong> <code>db.groupByShared</code> / <code>countShared</code> scan the entire IndexedDB collection per query. This is <code>O(N)</code> per render and will not scale beyond a few thousand rows. <strong>Fix:</strong> precompute <code>SurveillanceAggregates</code> on write; query the aggregate table, not the raw rows.</li>
+<li><strong>Client-side filtering.</strong> <code>selectShared</code> does full in-memory <code>matches()</code> + <code>sortRows</code>. <strong>Fix:</strong> move date/group-by/trunc to Postgres; return only the needed rows.</li>
+<li><strong>Map layer size.</strong> Re-rendering 1000+ Leaflet markers per drill-down is expensive. <strong>Fix:</strong> switch to <strong>choropleth/heat</strong> layers over administrative polygons (not per-case markers); lazy-load boundary GeoJSON by area.</li>
+<li><strong>Boundary data.</strong> Egypt has ~27 governorates, ~300+ markaz, ~1,000+ cities. Boundary GeoJSON total size is manageable (a few MB) but must be lazy-loaded per drill-down, not all at once.</li>
+<li><strong>Offline sync.</strong> Manual aggregates entered offline must be queued (<code>useOffline.js</code>/IndexedDB) and synced when online. Sync conflicts are resolved by <code>sourceType</code> (manual aggregate → independent row) — no case-level merging.</li>
+<li><strong>Indexing.</strong> Every surveillance query is filtered by <code>(date, governorateId)</code> and sometimes <code>(sourceType)</code>. A composite index on <code>(date, governorateId, sourceType)</code> in Postgres is the minimum.</li>
+<li><strong>Display cell limits.</strong> Return at most e.g. 200 aggregate cells per request; paginate/limit the map legend.</li>
+</ol>
+<hr />
+<h2>15. Migration &amp; Rollback Strategy</h2>
+<p>Because this is a <strong>documentation deliverable</strong> (Phase 0), there is <strong>no migration to run</strong>. The plan for when implementation begins:</p>
+<ul>
+<li><strong>Each phase is additive.</strong> New entities/routes are added without removing existing behavior. Any new route is behind a new path (<code>/epidemic/*</code>) and is <strong>opt-in</strong> for all roles.</li>
+<li><strong>Data migration (Phase 2)</strong> derives <code>SurveillanceSourceRecords</code> from existing <code>labResults</code> — reversible by dropping the derived rows; never delete or alter existing <code>labCases</code>/<code>labResults</code>.</li>
+<li><strong>Skip migration entirely</strong> if the operator runs against local-only data (surveillance entities only exist for the current device — acceptable for a pilot).</li>
+<li><strong>Rollback:</strong> undo routes, delete surveillance tables, and re-run the existing app. Because the module never touches <code>labCases</code>/<code>labResults</code>, the rollback is safe and nearly clean.</li>
+<li><strong>Reference data:</strong> treat <code>src/lib/admin-egypt.json</code> as a versioned, check-in-able reference file. On rollback, the reference reverts to the pinned version (no data loss — only the reference updated).</li>
+</ul>
+<hr />
+<h2>16. Testing Strategy</h2>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Scope</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit</td>
+<td><code>data.js</code> (summarizeResults), <code>constants.js</code>, <code>maps.js</code> distance</td>
+<td><code>not_performed</code>/<code>inconclusive</code>/<code>invalid</code> never counted as negative; aggregation is deterministic</td>
+</tr>
+<tr>
+<td>Unit</td>
+<td><code>summarizeResults</code> and the new <code>surveillance</code> aggregation logic</td>
+<td>rates exclude screening positives; denominators meet cell-size rule</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td><code>db.js</code> surface (local + planned Supabase)</td>
+<td>same queries return identical aggregates locally vs. server</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>Map (<code>MapView.jsx</code>) + choropleth</td>
+<td>Region click → row highlighted; returns correct count; no per-case markers in aggregate mode</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>Filter drill-down</td>
+<td>Selecting a smaller cell refuses to render a rate below the minimum cell size; shows suppression notice</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Role guards (<code>allow()</code>), audit log, export scope</td>
+<td>Surveillance views cannot export individual records; national ID masked</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Overlapping-filter check</td>
+<td>UI aborts filter chains that collapse an aggregate below the suppression threshold</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td>Aggregate query response + map render</td>
+<td>&lt; 1s for a 200-cell request on a typical phone; map paints without dropped frames</td>
+</tr>
+<tr>
+<td>Data-quality</td>
+<td><code>DataQualityLogs</code></td>
+<td>Missing admin area, invalid result, suppressed cell all logged with severity</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>17. Phased Implementation Plan</h2>
+<h3>Phase 0 — Repository and architecture audit ✅ (this document)</h3>
+<ul>
+<li><strong>Done:</strong> inspected repo, data model, components, geo/chart capabilities, privacy/stat architecture. Produced this report.</li>
+</ul>
+<h3>Phase 1 — Geographic reference data, substance catalog, permissions, privacy foundation</h3>
+<ul>
+<li><strong>Deliverables:</strong> <code>src/lib/admin-egypt.json</code> (governorate→markaz→city reference, checked in); formalize <code>SubstanceCatalog</code> from <code>constants.js</code> (or add an admin table); add <code>surveillance_admin</code>/<code>surveillance_viewer</code> roles; add admin-area pickers to intake; set up the Supabase/Postgres data plane (reuse existing <code>supabase-js</code> + <code>_supabase-token.js</code>); define <code>SurveillanceAggregates</code> schema + row-level security.</li>
+<li><strong>Dependencies:</strong> acceptance — reference data loads; roles enforced on <code>/epidemic</code> routes; a lab admin can assign surveillance roles; a remote instance exists and is reachable.</li>
+</ul>
+<h3>Phase 2 — Existing lab record integration + manual aggregate data entry</h3>
+<ul>
+<li><strong>Deliverables:</strong> derive <code>SurveillanceSourceRecords</code> from <code>labResults</code> (source A linkage); add <code>sourceType='manual'</code> write path (<code>ManualSurveillanceEntries</code>); sync local↔server; add <code>Confirmatory</code> flag + <code>sourceType</code> to the results UI; add <code>SurveillanceAuditLogs</code> shared audit.</li>
+<li><strong>Dependencies:</strong> cases must have an admin-area assigned (from Phase 1). Acceptance — source A and source B both appear in separate views; sourcing is traceable; manual entries are reviewable/approvable.</li>
+</ul>
+<h3>Phase 3 — Geographic dashboard + epidemiological analytics</h3>
+<ul>
+<li><strong>Deliverables:</strong> <code>GeoRadarDashboard</code> (map + drill-down + aggregate), <code>AnalyticsPage</code> (trend charts, positivity rates), filters with cell-size monitoring.</li>
+<li><strong>Dependencies:</strong> Phase 2 data + reference boundary GeoJSON. Acceptance — map renders aggregated counts; drill-down to markaz/city works; rates respect the minimum cell size; two modes (individual-on/opt-in, aggregate-only/default) render correctly.</li>
+</ul>
+<h3>Phase 4 — Statistical early warning + alert investigation</h3>
+<ul>
+<li><strong>Deliverables:</strong> <code>AlertRules</code>, <code>SurveillanceAlerts</code>, <code>AlertInvestigations</code>, baselines/control-limits (gated on minimum data), notification delivery.</li>
+<li><strong>Dependencies:</strong> stable, sufficient data volumes and baselines. Acceptance — alerts evaluate from server-side aggregates; every alert requires human review; conclusion is one of <code>confirmed_outbreak</code>/<code>false_alarm</code>/<code>insufficient_data</code> before any public-facing action.</li>
+</ul>
+<h3>Phase 5 — Reporting, security validation, performance testing, deployment readiness</h3>
+<ul>
+<li><strong>Deliverables:</strong> de-identified export only (no individual records); <code>DataQualityLogs</code> page; penetration/security review of RLS + audit; performance benchmarking; deployment (self-hosted or operator's data plane).</li>
+<li><strong>Dependencies:</strong> all prior phases. Acceptance — export path verified de-identified; security review clean; perf targets met; runbook for rollback documented.</li>
+</ul>
+<h3>Cross-phase dependencies</h3>
+<ul>
+<li><strong>D1:</strong> Reference data (P1) → area assignment (P2) → map render (P3) → alerts (P4) → reporting/security (P5).</li>
+<li><strong>D2:</strong> Data plane (P1) → all data-dependent phases.</li>
+<li><strong>D3:</strong> Minimum cell-size rule (defined in P1) must be consistent across P2/P3/P4.</li>
+</ul>
+<hr />
+<h2>18. Technical Risks &amp; Unresolved Questions</h2>
+<p><strong>Risks:</strong>
+1. <strong>Local-first default, no shared data plane today.</strong> The app cannot currently show any <em>shared</em> surveillance data. A data-plane decision (self-hosted Supabase vs. Whacka) is required before Phase 1 can be meaningfully started. <em>(Critical risk — must resolve before coding.)</em>
+2. <strong>Whacka servers decommission date (2026-12-16).</strong> <code>.env</code> points at <code>https://whacka.app</code>. The app's runtime depends on that endpoint. Any data-plane migration must occur before/at that date, and the README already calls for a rebuild on another service. This is time-critical.
+3. <strong>No schema/migration system exists.</strong> There is no physical table system; the module inherits the local-indexeddb model until the Supabase upgrade. Schema-dependent work (Postgres) is introduced in Phase 1–2.
+4. <strong>Client-side aggregation does not scale.</strong> The current <code>groupByShared</code>/<code>countShared</code> scan all rows. Without precomputed aggregates, the dash will degrade at modest data sizes.
+5. <strong>Privacy by design in a small lab.</strong> The data could be re-identified if aggregate views are ever joined with case views. Mitigation: strict separation of the surveillance module from case records on the view level (opt-in cases only); never join aggregate + individual in one query.
+6. <strong>Never treat non-negative as negative.</strong> A recurring class of bugs in the existing code and seed data. The module must <strong>reuse</strong> <code>summarizeResults</code> and hard-code the rule; this is a live risk.
+7. <strong>Geocoding addresses is prohibited.</strong> The module must not rely on <code>maps.geocode()</code> for patient addresses — geocoding is only for reference boundary assets, never for individuals.</p>
+<p><strong>Unresolved questions (require operator input before coding):</strong>
+1. Data-plane decision: <strong>self-hosted Supabase</strong> (recommended, on-premise, retains RLS &amp; full control) vs. <strong>Whacka</strong> (not viable after 2026-12-16) vs. <strong>stay local-only</strong> (pilot only)?
+2. Target minimum cell size — the prompt's "&lt;5 observations" is the <strong>initial target</strong>; confirm the value and whether stricter thresholds are needed (by area type, e.g., smaller markaz/city).
+3. Should the geo dashboard show <strong>individual cases</strong> at all? (Recommend: opt-in only, always behind explicit consent; default off.)
+4. Which admin reference source will the operator verify: <strong>CAPMAS</strong> / official Egyptian open data portal / a third party?
+5. Does the lab want <strong>alerts</strong> (Phase 4) at launch, or a phased rollout ending at Phase 3 dashboards? (Recommended: split — dashboards first, alerts after data volume is sufficient.)
+6. Ownership of the reference map data: who maintains <code>admin-egypt.json</code> and the boundary GeoJSON (operaton/domain or an external data provider)?</p>
+<p><strong>Safest implementation sequence</strong> (per the audit):
+1. <strong>Reference data + roles + permissions</strong> (Phase 1) — no data movement, only configuration.
+2. <strong>Derive source records + manual entries</strong> (Phase 2) — no destructive change to existing lab records.
+3. <strong>Dashboard + analytics</strong> (Phase 3) — additive UI; aggregate mode default.
+4. <strong>Alerts + investigation</strong> (Phase 4) — requires accumulated data and baselines.
+5. <strong>Reporting/security/perf/deploy</strong> (Phase 5).</p>
+<p><strong>Information missing (must not guess):</strong>
+- Exact CAPMAS/operational administrative boundary data and codes.
+- Whether <code>labResults.result === 'positive'</code> is ever <code>confirmatory</code> in practice (it is currently generic — the module must ask the lab).
+- Whether the lab maintains its own manual aggregate tallies externally (for source B design).
+- Current expected data volume (needed to size the aggregation strategy).</p>
+<hr />
+<h2>19. Final Response</h2>
+<p><strong>What this application already supports:</strong>
+- Full lab case/result/comment/report workflow (source A).
+- Local-first storage (IndexedDB) with offline operation.
+- Leaflet map + OSM tiles + geocoding/distance utilities (<code>MapView.jsx</code>, <code>maps.js</code>).
+- SVG charting (<code>Chart.jsx</code>), Excel/JSON export, PDF/PPTX/DOCX/XLSX generation.
+- Role-based access control with four roles; audit logging (local); national-ID masking; private storage.</p>
+<p><strong>What can be reused:</strong>
+- <code>MapView.jsx</code>, <code>Chart.jsx</code>, <code>svg-charts.js</code>, <code>docs.js</code>, <code>spreadsheet.js</code>, <code>download.js</code>, <code>useOffline.js</code>, <code>auth.js</code> + <code>_supabase-token.js</code>.
+- <code>SUBSTANCES</code> catalog, <code>TEST_CARDS</code>, profiles, sample types, authorities, comment rules (<code>constants.js</code>).
+- Existing <code>summarizeResults</code> and <code>maskNationalId</code> for math/privacy.</p>
+<p><strong>What must be built:</strong>
+- AdministrativeAreas reference (governorate→markaz→city), with verified boundaries.
+- SubstanceCatalog formalization (from <code>constants.js</code>).
+- SurveillanceSourceRecords / SurveillanceAggregates / ManualSurveillanceEntries.
+- AlertRules / SurveillanceAlerts / AlertInvestigations / DataQualityLogs / SurveillanceAuditLogs.
+- New routes/UI: geo dashboard, analytics, alerts, manual entry, data-quality, diagnostics.
+- Server-side aggregation /statistical thresholds + cell-size suppression.</p>
+<p><strong>What must be changed:</strong>
+- <code>src/lib/db.js</code> → a Supabase/Postgres-backed adapter (swap <code>local/db</code>), keeping the same surface.
+- <code>.env</code> — point at the operator's own data plane (current Whacka endpoint stops 2026-12-16).
+- <code>src/pages/Statistics.jsx</code> + <code>App.jsx</code> + <code>Dashboard.jsx</code> — add surveillance routes and guards; restrict exports.
+- Isolation of the surveillance module from case records on the view level (opt-in individuals).</p>
+<p><strong>What information is missing:</strong>
+- CAPMAS/operational admin boundary data + codes.
+- Validity of <code>labResults.result === 'positive'</code> as confirmatory.
+- Whether manual aggregate tallies exist externally.
+- Expected data volume.</p>
+<p><strong>Safest implementation sequence:</strong>
+1. Reference data + role/permission hardening (no data movement).
+2. Source integration + manual entries (no destructive lab changes).
+3. Geo dashboard + analytics.
+4. Alerts + human-investigated workflow (after baselines).
+5. Reporting/security/perf/deploy.</p>
+<p><strong>Risks to resolve before coding:</strong>
+- Data-plane choice + Whacka decommission date (critical, time-limited).
+- No schema/migration system (introduced with Supabase).
+- Client-side aggregation does not scale.
+- Privacy by design: must prevent re-identification via overlapping filters.
+- Never counting non-negative/screening as negative — reuse <code>summarizeResults</code> and hard-code the rule.</p>
+<hr />
+<p><em>Audit complete. No source files, database tables, migrations, dependencies, configurations, or builds were modified or created. The report is intentionally a written deliverable; implementation awaits explicit approval.</em></p>
+<div class="directive">::preview{file="docs/kashif-toxicovigilance/phase0-audit.html"}</div>
+</div>
+</body>
+</html>
