@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight, UserRound, Beaker, FlaskConical, ClipboardCheck, FileText, Save,
   Search, Check, X, AlertTriangle, Lock, History, Trash2, Plus, Printer, Sparkles,
-  Paperclip, Wallet, Route as RouteIcon, ChevronLeft,
+  Paperclip, Wallet, Route as RouteIcon, ChevronLeft, QrCode,
 } from 'lucide-react'
 import { db } from '../lib/db'
 import { useLiveShared } from '../lib/useLive'
@@ -16,6 +16,7 @@ import {
 import ResultsTable from '../components/ResultsTable'
 import PaymentPanel from '../components/PaymentPanel'
 import CaseDocuments from '../components/CaseDocuments'
+import SampleLabelModal from '../components/SampleLabelModal'
 import {
   addComment, addResultRows, deleteCase, deleteComment, ensureSeed, loadConfig,
   listResults, maskNationalId, removeResultRow, saveReportSnapshot, setResultValue,
@@ -52,6 +53,7 @@ export default function CaseDetail() {
   const [confirmApprove, setConfirmApprove] = useState(false)
   const [preliminary, setPreliminary] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [labelOpen, setLabelOpen] = useState(false)
   const [history, setHistory] = useState(null)
   const [newComment, setNewComment] = useState('')
 
@@ -276,6 +278,13 @@ export default function CaseDetail() {
             </p>
           </div>
           <div className="flex gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setLabelOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#0B192C] px-3.5 py-2 text-[13px] font-medium shadow-sm transition"
+            >
+              <QrCode size={15} className="text-[#0F766E]" /> طباعة استيكر العينة
+            </button>
             <Link
               to={`/report/${id}`}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white px-3.5 py-2 text-[13px] font-medium shadow-sm transition"
@@ -834,6 +843,7 @@ export default function CaseDetail() {
         body="سيتم حذف القضية وكل نتائجها وتعليقاتها نهائياً. الحذف متاح للمدير على المسودات فقط."
         confirmLabel="حذف نهائي"
       />
+      <SampleLabelModal open={labelOpen} onClose={() => setLabelOpen(false)} caseRow={row} />
     </div>
   )
 }

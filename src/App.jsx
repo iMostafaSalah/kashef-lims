@@ -4,13 +4,14 @@ import { HashRouter, Routes, Route, NavLink, useLocation, Navigate } from 'react
 import {
   LayoutDashboard, FilePlus2, FolderSearch, BarChart3, Settings as SettingsIcon,
   ShieldCheck, LogOut, FlaskConical, UserCog, Table2, ClipboardCheck, Wallet, Microscope,
-  PackageCheck, Boxes, MoreHorizontal, X, ArrowLeft,
+  PackageCheck, Boxes, MoreHorizontal, X, ArrowLeft, QrCode,
 } from 'lucide-react'
 import { auth } from './lib/auth'
 import { team } from './lib/team'
 import { SessionProvider, useSession } from './hooks/useSession'
 import { ROLES, ROLE_LABEL, APP_NAME, APP_SUB, APP_TAGLINE, LOGO_URL } from './constants'
 import TeamLogin from './components/TeamLogin'
+import QuickScanModal from './components/QuickScanModal'
 import { Toaster, toast } from './components/ui'
 import { loadConfig } from './data'
 
@@ -203,6 +204,7 @@ function Shell() {
   const { pathname } = useLocation()
   const isReport = pathname.startsWith('/report/')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [scanOpen, setScanOpen] = useState(false)
   const [paymentsEnabled, setPaymentsEnabled] = useState(true)
 
   useEffect(() => {
@@ -297,7 +299,15 @@ function Shell() {
               {ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}
             </div>
             <div className="flex gap-1.5 mt-2.5">
-              {s.canManage && (
+              <button
+              onClick={() => setScanOpen(true)}
+              className="p-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white transition"
+              aria-label="مسح عينة"
+              title="مسح عينة"
+            >
+              <QrCode size={17} />
+            </button>
+            {s.canManage && (
                 <button
                   onClick={() => team.openAdmin({ roles: ROLES })}
                   className="flex-1 text-[11.5px] rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 py-1.5 flex items-center justify-center gap-1 transition"
@@ -326,6 +336,14 @@ function Shell() {
                 {s.personName} · {ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}
               </div>
             </div>
+            <button
+              onClick={() => setScanOpen(true)}
+              className="p-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white transition"
+              aria-label="مسح عينة"
+              title="مسح عينة"
+            >
+              <QrCode size={17} />
+            </button>
             {s.canManage && (
               <button
                 onClick={() => team.openAdmin({ roles: ROLES })}
@@ -353,7 +371,14 @@ function Shell() {
               <span className="text-slate-300">/</span>
               <span>{APP_SUB}</span>
             </div>
-            <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
+            <div className="flex items-center gap-2.5 text-[11.5px] text-slate-500">
+              <button
+                type="button"
+                onClick={() => setScanOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white px-3 py-1.5 text-[12px] font-medium shadow-sm transition"
+              >
+                <QrCode size={14} /> مسح عينة
+              </button>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F8FA] border border-[#E2E8F0] px-2.5 py-1 text-slate-600">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#C89D3C]" />
                 {ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}
@@ -475,6 +500,7 @@ function Shell() {
         </div>,
         document.getElementById('app-shell') || document.body,
       )}
+      <QuickScanModal open={scanOpen} onClose={() => setScanOpen(false)} />
       <Toaster />
     </div>
   )
