@@ -125,23 +125,30 @@ export default function ReportPreview() {
   if (!row || !cfg) return <Spinner />
 
   return (
-    <div className="min-h-full bg-[rgb(var(--color-bg))] pb-24 md:pb-6">
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-2.5 flex flex-wrap items-center gap-2">
-          <button onClick={() => nav(`/case/${id}`)} className="btn-ghost btn-sm"><ArrowRight size={15} /> القضية</button>
+    <div className="min-h-full bg-[#F6F8FA] pb-24 md:pb-6">
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0] shadow-sm">
+        <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-3 flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => nav(`/case/${id}`)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#E2E8F0] px-3 py-1.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 transition"
+          >
+            <ArrowRight size={15} /> القضية
+          </button>
           <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-semibold text-primary truncate">
+            <div className="text-[13.5px] font-semibold text-[#0B192C] truncate">
               تقرير <span className="tabular-nums" style={{ direction: 'ltr' }}>{caseRow?.reportNo}</span> — {caseRow?.patientName}
             </div>
-            <div className="text-[11px] text-slate-500">
-              {isApproved ? 'نسخة معتمدة' : 'مسودة غير معتمدة'} {viewSnap ? '· عرض نسخة محفوظة' : ''}
+            <div className="text-[11.5px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+              <span className={`w-1.5 h-1.5 rounded-full ${isApproved ? 'bg-[#0F766E]' : 'bg-[#C89D3C]'}`} />
+              <span>{isApproved ? 'نسخة معتمدة' : 'مسودة غير معتمدة'}</span>
+              {viewSnap && <span>· عرض نسخة محفوظة</span>}
             </div>
           </div>
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 px-1">
-            <button className="p-1.5 text-slate-500 hover:text-primary" onClick={() => setZoom((z) => Math.max(0.35, +(z - 0.1).toFixed(2)))} aria-label="تصغير"><ZoomOut size={16} /></button>
-            <span className="text-[11.5px] tabular-nums w-9 text-center text-slate-500">{Math.round(zoom * 100)}%</span>
-            <button className="p-1.5 text-slate-500 hover:text-primary" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))} aria-label="تكبير"><ZoomIn size={16} /></button>
-            <button className="p-1.5 text-slate-500 hover:text-primary" onClick={() => setZoom(1)} aria-label="الحجم الأصلي"><Maximize2 size={15} /></button>
+          <div className="flex items-center gap-1 rounded-xl bg-[#F6F8FA] border border-[#E2E8F0] px-1.5 py-0.5">
+            <button className="p-1.5 rounded-lg text-slate-500 hover:text-[#0B192C] hover:bg-white transition" onClick={() => setZoom((z) => Math.max(0.35, +(z - 0.1).toFixed(2)))} aria-label="تصغير"><ZoomOut size={16} /></button>
+            <span className="text-[11.5px] font-medium tabular-nums w-10 text-center text-slate-600">{Math.round(zoom * 100)}%</span>
+            <button className="p-1.5 rounded-lg text-slate-500 hover:text-[#0B192C] hover:bg-white transition" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))} aria-label="تكبير"><ZoomIn size={16} /></button>
+            <button className="p-1.5 rounded-lg text-slate-500 hover:text-[#0B192C] hover:bg-white transition" onClick={() => setZoom(1)} aria-label="الحجم الأصلي"><Maximize2 size={15} /></button>
           </div>
           {canReveal && (
             <button className="btn-ghost btn-sm" onClick={() => setReveal((v) => !v)}>
@@ -149,12 +156,18 @@ export default function ReportPreview() {
             </button>
           )}
           <button className="btn-ghost btn-sm" onClick={doPrint}><Printer size={15} /> طباعة</button>
-          <button className="btn-primary btn-sm" onClick={doPdf} disabled={busy}><FileDown size={15} /> {busy ? 'جارٍ…' : 'تصدير PDF'}</button>
+          <button
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white px-3.5 py-1.5 text-[13px] font-medium shadow-sm transition disabled:opacity-50"
+            onClick={doPdf}
+            disabled={busy}
+          >
+            <FileDown size={15} /> {busy ? 'جارٍ…' : 'تصدير PDF'}
+          </button>
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-4 grid lg:grid-cols-[1fr_300px] gap-4 items-start">
-        <div ref={boxRef} className="overflow-auto rounded-2xl bg-slate-200/50 p-2 md:p-4" style={{ maxHeight: 'calc(100vh - 130px)' }}>
+      <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-5 grid lg:grid-cols-[1fr_300px] gap-5 items-start">
+        <div ref={boxRef} className="overflow-auto rounded-xl border border-[#E2E8F0] bg-slate-200/60 p-3 md:p-5 shadow-inner" style={{ maxHeight: 'calc(100vh - 130px)' }}>
           <div style={{ transform: `scale(${zoom})`, transformOrigin: 'top right', width: '210mm' }}>
             <div ref={sheetRef} style={{ width: '210mm', background: '#fff', boxShadow: '0 10px 40px -12px rgba(15,45,78,0.35)' }}>
               <ReportSheet
@@ -170,23 +183,38 @@ export default function ReportPreview() {
         </div>
 
         <div className="space-y-4">
-          <div className="card p-4">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
             <SectionHeader title="تصدير وطباعة" />
             <label className="lbl">اسم الملف</label>
-            <input className="inp text-[13px]" value={filename} onChange={(e) => setFilename(e.target.value)} style={{ direction: 'ltr', textAlign: 'right' }} />
-            <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+            <input
+              className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-[13px] text-slate-800 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10"
+              value={filename}
+              onChange={(e) => setFilename(e.target.value)}
+              style={{ direction: 'ltr', textAlign: 'right' }}
+            />
+            <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
               يُحفظ الملف عبر نافذة النظام، ويمكنك اختيار مكان الحفظ من هناك. الطباعة تُخرِج الصفحة بمقاس A4.
             </p>
             <div className="grid grid-cols-2 gap-2 mt-3">
               <button className="btn-ghost btn-sm" onClick={doPrint}><Printer size={14} /> طباعة</button>
-              <button className="btn-primary btn-sm" onClick={doPdf} disabled={busy}><FileDown size={14} /> PDF</button>
+              <button
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white px-3 py-1.5 text-[13px] font-medium shadow-sm transition disabled:opacity-50"
+                onClick={doPdf}
+                disabled={busy}
+              >
+                <FileDown size={14} /> PDF
+              </button>
             </div>
           </div>
 
-          <div className="card p-4">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
             <SectionHeader title="سجل نسخ التقرير" desc="النسخ المحفوظة لا تتغير بعد حفظها" />
             {s.canApprove && (
-              <button className="btn-teal btn-sm w-full mb-3" onClick={doSnapshot} disabled={busy}>
+              <button
+                className="w-full mb-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white px-3 py-2 text-[13px] font-medium shadow-sm transition disabled:opacity-50"
+                onClick={doSnapshot}
+                disabled={busy}
+              >
                 <Save size={14} /> حفظ نسخة الآن
               </button>
             )}
@@ -199,14 +227,16 @@ export default function ReportPreview() {
                     key={sn.id}
                     onClick={() => setViewSnap(viewSnap?.id === sn.id ? null : sn)}
                     className={`w-full text-right rounded-lg border px-2.5 py-2 text-[12px] transition ${
-                      viewSnap?.id === sn.id ? 'border-secondary bg-secondary/5 text-secondary' : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                      viewSnap?.id === sn.id
+                        ? 'border-[#0F766E] bg-[#0F766E]/5 text-[#0F766E]'
+                        : 'border-[#E2E8F0] hover:bg-[#F6F8FA] text-slate-600'
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
                       <History size={13} />
                       <span className="tabular-nums">{new Date(sn.generatedAt || sn.createdAt).toLocaleString('ar-EG-u-nu-latn')}</span>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{(sn.snapshot?.results || []).length} نتيجة محفوظة</div>
+                    <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">{(sn.snapshot?.results || []).length} نتيجة محفوظة</div>
                   </button>
                 ))}
               </div>
@@ -216,19 +246,21 @@ export default function ReportPreview() {
             )}
           </div>
 
-          <div className="card p-4">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
             <SectionHeader title="حالة التقرير" />
-            <div className="flex items-center justify-between text-[12.5px] py-1">
+            <div className="flex items-center justify-between text-[12.5px] py-1.5 border-b border-slate-100">
               <span className="text-slate-500">الحالة</span>
-              <span className="font-medium text-primary">{isApproved ? 'معتمد ونهائي' : 'مسودة'}</span>
+              <span className={`font-medium ${isApproved ? 'text-[#0F766E]' : 'text-[#0B192C]'}`}>
+                {isApproved ? 'معتمد ونهائي' : 'مسودة'}
+              </span>
             </div>
-            <div className="flex items-center justify-between text-[12.5px] py-1">
+            <div className="flex items-center justify-between text-[12.5px] py-1.5 border-b border-slate-100">
               <span className="text-slate-500">رقم التقرير</span>
-              <span className="font-medium text-primary tabular-nums" style={{ direction: 'ltr' }}>{caseRow?.reportNo}</span>
+              <span className="font-semibold text-[#0B192C] tabular-nums" style={{ direction: 'ltr' }}>{caseRow?.reportNo}</span>
             </div>
-            <div className="flex items-center justify-between text-[12.5px] py-1">
+            <div className="flex items-center justify-between text-[12.5px] py-1.5">
               <span className="text-slate-500">المعرّف الداخلي</span>
-              <span className="text-[11px] text-slate-400" style={{ direction: 'ltr' }}>{caseRow?.internalId}</span>
+              <span className="text-[11px] text-slate-400 tabular-nums" style={{ direction: 'ltr' }}>{caseRow?.internalId}</span>
             </div>
             {!isApproved && (
               <Link to={`/case/${id}`} className="btn-ghost btn-sm w-full mt-3">استكمال المراجعة والاعتماد</Link>

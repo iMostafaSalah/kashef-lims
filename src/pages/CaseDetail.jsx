@@ -247,71 +247,85 @@ export default function CaseDetail() {
   })
 
   return (
-    <div className="max-w-6xl mx-auto w-full px-4 md:px-8 py-5 md:py-7">
-      <button onClick={() => nav('/cases')} className="btn-ghost btn-sm mb-4"><ArrowRight size={15} /> الأرشيف</button>
+    <div className="max-w-6xl mx-auto w-full px-4 md:px-8 py-6 md:py-8">
+      <button
+        onClick={() => nav('/cases')}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#E2E8F0] px-3 py-1.5 text-[13px] font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition mb-4"
+      >
+        <ArrowRight size={15} /> الأرشيف
+      </button>
 
-      <div className="card p-4 md:p-5 mb-4">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5 mb-5">
         <div className="flex flex-wrap items-start gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-display font-bold text-[19px] text-primary tabular-nums" style={{ direction: 'ltr' }}>{row.reportNo}</span>
+              <span className="font-display font-bold text-[20px] text-[#0B192C] tabular-nums" style={{ direction: 'ltr' }}>{row.reportNo}</span>
               <StatusPill status={row.status} />
-              {row.preliminary && <span className="chip bg-amber-50 text-amber-700">تقرير مبدئي</span>}
-              {row.demo && <span className="chip bg-amber-50 text-amber-700">بيانات تجريبية</span>}
+              {row.preliminary && <span className="chip bg-amber-50 text-amber-800 border border-amber-200/80">تقرير مبدئي</span>}
+              {row.demo && <span className="chip bg-[#C89D3C]/15 text-[#9A7420] border border-[#C89D3C]/30">بيانات تجريبية</span>}
               {row.batchId && (
-                <Link to={`/intake/${row.batchId}/monitor`} className="chip bg-secondary/10 text-secondary hover:underline">
+                <Link to={`/intake/${row.batchId}/monitor`} className="chip bg-[#0F766E]/10 text-[#0F766E] hover:underline">
                   دفعة {row.batchNo || ''}
                 </Link>
               )}
             </div>
-            <h1 className="font-display font-semibold text-[18px] md:text-[21px] text-primary mt-1">{row.patientName}</h1>
-            <p className="text-[12.5px] text-slate-500 mt-1">
+            <h1 className="font-display font-semibold text-[19px] md:text-[22px] text-[#0B192C] mt-1.5">{row.patientName}</h1>
+            <p className="text-[13px] text-slate-500 mt-1 tabular-nums">
               {row.authority || '—'} · {row.caseNo || 'بدون رقم قضية'} · {row.regDate || '—'} ·{' '}
               <span style={{ direction: 'ltr' }}>{row.internalId}</span>
             </p>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Link to={`/report/${id}`} className="btn-ghost btn-sm"><Printer size={15} /> معاينة التقرير</Link>
+            <Link
+              to={`/report/${id}`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white px-3.5 py-2 text-[13px] font-medium shadow-sm transition"
+            >
+              <Printer size={15} /> معاينة التقرير
+            </Link>
             {s.isAdmin && row.status === 'draft' && (
-              <button className="btn-ghost btn-sm text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 size={15} /> حذف</button>
+              <button className="btn-ghost btn-sm text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}>
+                <Trash2 size={15} /> حذف
+              </button>
             )}
           </div>
         </div>
 
         {frozen && (
-          <div className="mt-3 flex items-center gap-2 text-[12.5px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5">
-            <Lock size={15} /> تقرير معتمد ونهائي — النتائج مقفلة ولا يمكن تعديلها. أي تعديل لاحق يتم بقضية/نسخة جديدة.
+          <div className="mt-4 flex items-center gap-2 text-[12.5px] text-emerald-900 bg-emerald-50/80 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+            <Lock size={15} className="text-emerald-700 shrink-0" /> تقرير معتمد ونهائي — النتائج مقفلة ولا يمكن تعديلها. أي تعديل لاحق يتم بقضية/نسخة جديدة.
           </div>
         )}
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
-          <div className="rounded-xl bg-slate-50 px-3 py-2">
-            <div className="text-[11px] text-slate-500">مواد مختارة</div>
-            <div className="font-semibold text-primary tabular-nums">{results.length}</div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-4">
+          <div className="rounded-xl bg-[#F6F8FA] border border-[#E2E8F0]/70 px-3.5 py-2.5">
+            <div className="text-[11.5px] text-slate-500">مواد مختارة</div>
+            <div className="font-display font-semibold text-[17px] text-[#0B192C] tabular-nums mt-0.5">{results.length}</div>
           </div>
-          <div className="rounded-xl bg-rose-50 px-3 py-2">
-            <div className="text-[11px] text-rose-600">نتائج موجبة</div>
-            <div className="font-semibold text-rose-700 tabular-nums">{summary.positive}</div>
+          <div className="rounded-xl bg-rose-50/70 border border-rose-200/70 px-3.5 py-2.5">
+            <div className="text-[11.5px] text-rose-700">نتائج موجبة</div>
+            <div className="font-display font-semibold text-[17px] text-rose-700 tabular-nums mt-0.5">{summary.positive}</div>
           </div>
-          <div className="rounded-xl bg-emerald-50 px-3 py-2">
-            <div className="text-[11px] text-emerald-600">نتائج سالبة</div>
-            <div className="font-semibold text-emerald-700 tabular-nums">{summary.negative}</div>
+          <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/70 px-3.5 py-2.5">
+            <div className="text-[11.5px] text-emerald-700">نتائج سالبة</div>
+            <div className="font-display font-semibold text-[17px] text-emerald-700 tabular-nums mt-0.5">{summary.negative}</div>
           </div>
-          <div className="rounded-xl bg-slate-50 px-3 py-2">
-            <div className="text-[11px] text-slate-500">لم تُسجَّل بعد</div>
-            <div className="font-semibold text-primary tabular-nums">{summary.pending}</div>
+          <div className="rounded-xl bg-[#F6F8FA] border border-[#E2E8F0]/70 px-3.5 py-2.5">
+            <div className="text-[11.5px] text-slate-500">لم تُسجَّل بعد</div>
+            <div className="font-display font-semibold text-[17px] text-[#0B192C] tabular-nums mt-0.5">{summary.pending}</div>
           </div>
         </div>
       </div>
 
       {/* التبويبات */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 mb-4 -mx-1 px-1">
+      <div className="flex gap-1.5 overflow-x-auto pb-1 mb-5 -mx-1 px-1">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition ${
-              tab === t.key ? 'bg-primary text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12.5px] font-medium transition ${
+              tab === t.key
+                ? 'bg-[#0F766E] text-white shadow-sm'
+                : 'bg-white text-slate-600 border border-[#E2E8F0] hover:bg-slate-50'
             }`}
           >
             <t.icon size={14} /> {t.label}
@@ -320,7 +334,7 @@ export default function CaseDetail() {
       </div>
 
       {tab === 'info' && (
-        <div className="card p-4 md:p-5">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
           <SectionHeader title="بيانات المفحوص والقضية" icon={UserRound} desc={editable ? 'يمكن التعديل حتى اعتماد التقرير' : 'غير قابل للتعديل في الحالة الحالية'} />
           <div className="grid sm:grid-cols-2 gap-3.5">
             <Field label="اسم المفحوص" className="sm:col-span-2">
@@ -376,14 +390,20 @@ export default function CaseDetail() {
             </Field>
           </div>
           {editable && (
-            <button className="btn-primary mt-4" onClick={saveInfo} disabled={busy}><Save size={16} /> حفظ البيانات</button>
+            <button
+              className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-medium text-[14px] px-5 py-2.5 shadow-sm transition disabled:opacity-50"
+              onClick={saveInfo}
+              disabled={busy}
+            >
+              <Save size={16} /> حفظ البيانات
+            </button>
           )}
         </div>
       )}
 
       {tab === 'samples' && (
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="card p-4 md:p-5">
+        <div className="grid md:grid-cols-2 gap-5">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
             <SectionHeader title="العينات" icon={Beaker} desc="يمكن ربط أكثر من عينة بالقضية" />
             <div className="flex flex-wrap gap-2">
               {(cfg?.options?.sampleTypes || []).map((t) => {
@@ -410,7 +430,7 @@ export default function CaseDetail() {
             </div>
           </div>
 
-          <div className="card p-4 md:p-5">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
             <SectionHeader title="طرق / بطاقات الفحص المنفذة" icon={FlaskConical} desc="حدّد الطرق التي أُجريت فعلياً — لا تفترض أن كل بطاقة تكشف كل المواد" />
             <div className="space-y-2">
               {TEST_CARDS.map((t) => {
@@ -441,7 +461,7 @@ export default function CaseDetail() {
       )}
 
       {tab === 'tests' && (
-        <div className="card p-4 md:p-5">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
           <SectionHeader
             title="اختيار المواد المراد فحصها"
             icon={FlaskConical}
@@ -481,7 +501,7 @@ export default function CaseDetail() {
       )}
 
       {tab === 'results' && (
-        <div className="card overflow-hidden">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
           <div className="p-4 md:p-5 pb-0">
             <SectionHeader title="إدخال النتائج" icon={ClipboardCheck} desc="كل نتيجة تُسجَّل يدوياً بواسطة المستخدم المخوّل — لا يوجد توليد تلقائي" />
           </div>
@@ -511,9 +531,9 @@ export default function CaseDetail() {
       )}
 
       {tab === 'review' && (
-        <div className="grid lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 space-y-4">
-            <div className="card p-4 md:p-5">
+        <div className="grid lg:grid-cols-3 gap-5">
+          <div className="lg:col-span-2 space-y-5">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
               <SectionHeader title="التعليقات المخبرية" icon={Sparkles} desc="نصوص مقترحة آلياً وفق قواعد المعمل — لا تُعتمد إلا بمراجعة الكيميائي وتعديله" />
               {suggestions.length > 0 && (
                 <div className="space-y-2 mb-4">
@@ -571,7 +591,7 @@ export default function CaseDetail() {
               )}
             </div>
 
-            <div className="card p-4 md:p-5">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
               <SectionHeader title="سجل التغييرات على القضية" icon={History} desc="سجل غير قابل للتعديل يُحفظ تلقائياً بواسطة قاعدة البيانات" />
               {history == null ? (
                 <div className="text-[13px] text-slate-400 py-2">جارٍ التحميل…</div>
@@ -598,8 +618,8 @@ export default function CaseDetail() {
             </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="card p-4 md:p-5">
+          <div className="space-y-5">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
               <SectionHeader title="مسار الاعتماد" />
               <div className="space-y-2">
                 {[
@@ -661,7 +681,7 @@ export default function CaseDetail() {
               )}
             </div>
 
-            <div className="card p-4 md:p-5">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
               <SectionHeader title="ملخص النتائج" />
               <div className="divide-y divide-slate-100">
                 {RESULT_OPTIONS.map((o) => {
@@ -688,8 +708,8 @@ export default function CaseDetail() {
       {tab === 'payment' && <PaymentPanel caseRow={row} s={s} />}
 
       {tab === 'tracking' && (
-        <div className="grid lg:grid-cols-2 gap-4">
-          <div className="card p-4 md:p-5">
+        <div className="grid lg:grid-cols-2 gap-5">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
             <SectionHeader title="مسار القضية" icon={RouteIcon} desc="حدّد المرحلة الحالية لتوثيق تقدم العمل" />
             <div className="space-y-2">
               {TRACKING_STATES.map((t) => {
@@ -724,7 +744,7 @@ export default function CaseDetail() {
             )}
           </div>
 
-          <div className="card p-4 md:p-5">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-5">
             <SectionHeader title="توثيق الاستلام" icon={ChevronLeft} desc="يُسجَّل اسم المستلم وصفته وطريقة التسليم" />
             {row.handover ? (
               <div className="space-y-1.5 text-[12.5px]">
@@ -754,23 +774,28 @@ export default function CaseDetail() {
       )}
 
       {tab === 'report' && (
-        <div className="card p-5 text-center">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-6 text-center">
           <SectionHeader title="تقرير نتيجة الفحص المعملي" icon={FileText} desc="معاينة A4 كاملة مع الطباعة وتصدير PDF" />
           <div className="grid sm:grid-cols-3 gap-3 mt-4 text-right">
-            <div className="rounded-xl border border-slate-200 p-3">
+            <div className="rounded-xl bg-[#F6F8FA] border border-[#E2E8F0] p-3.5">
               <div className="text-[11.5px] text-slate-500">رقم التقرير</div>
-              <div className="font-semibold text-primary tabular-nums" style={{ direction: 'ltr' }}>{row.reportNo}</div>
+              <div className="font-display font-semibold text-[#0B192C] tabular-nums mt-0.5" style={{ direction: 'ltr' }}>{row.reportNo}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
+            <div className="rounded-xl bg-[#F6F8FA] border border-[#E2E8F0] p-3.5">
               <div className="text-[11.5px] text-slate-500">الحالة</div>
               <div className="mt-1"><StatusPill status={row.status} /></div>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
+            <div className="rounded-xl bg-[#F6F8FA] border border-[#E2E8F0] p-3.5">
               <div className="text-[11.5px] text-slate-500">التعليقات المعتمدة</div>
-              <div className="font-semibold text-primary tabular-nums">{comments.filter((c) => c.approved).length}</div>
+              <div className="font-display font-semibold text-[#0B192C] tabular-nums mt-0.5">{comments.filter((c) => c.approved).length}</div>
             </div>
           </div>
-          <Link to={`/report/${id}`} className="btn-primary mt-5 inline-flex"><FileText size={16} /> فتح معاينة التقرير والطباعة</Link>
+          <Link
+            to={`/report/${id}`}
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-medium text-[14px] px-5 py-2.5 shadow-sm transition"
+          >
+            <FileText size={16} /> فتح معاينة التقرير والطباعة
+          </Link>
           {row.status !== 'approved' && (
             <p className="text-[12px] text-amber-600 mt-3">التقرير بمسودة حتى الاعتماد النهائي — تُطبع النسخة المسودة بعلامة مائية نصية أسفل الصفحة.</p>
           )}

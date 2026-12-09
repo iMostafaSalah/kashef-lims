@@ -66,49 +66,72 @@ export default function Cases() {
   const activeFilters = [status, authority, from, to].filter(Boolean).length
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 md:px-8 py-5 md:py-7">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+    <div className="max-w-7xl mx-auto w-full px-4 md:px-8 py-6 md:py-8 space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display font-semibold text-[20px] md:text-[24px] text-primary leading-tight">أرشيف القضايا</h1>
-          <p className="text-[12.5px] text-slate-500 mt-0.5">بحث وتصفية في كل القضايا المسجلة بالمختبر</p>
+          <h1 className="font-display font-semibold text-[21px] md:text-[25px] text-[#0B192C] leading-tight">أرشيف القضايا</h1>
+          <p className="text-[13px] text-slate-500 mt-1">بحث وتصفية في كل القضايا المسجلة بالمختبر</p>
         </div>
-        <div className="text-[12.5px] text-slate-500">{list.length} قضية معروضة</div>
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E2E8F0] px-3.5 py-1.5 text-[12.5px] text-slate-600 shadow-sm tabular-nums">
+          <span className="w-2 h-2 rounded-full bg-[#0F766E]" />
+          {list.length} قضية معروضة
+        </div>
       </div>
 
-      <div className="card p-3.5 md:p-4 mb-4">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
         <div className="flex flex-col md:flex-row gap-2.5">
           <div className="relative flex-1">
-            <Search size={17} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={17} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
-              className="inp pr-10"
+              className="w-full rounded-lg border border-[#CBD5E1] bg-white pr-10 pl-9 py-2.5 text-[14px] text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="بحث بالاسم، رقم القضية، رقم التقرير، الرقم القومي…"
             />
             {q && (
-              <button onClick={() => setQ('')} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <button onClick={() => setQ('')} className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
                 <X size={16} />
               </button>
             )}
           </div>
           <div className="grid grid-cols-2 md:flex gap-2">
-            <select className="inp md:w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select
+              className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-[13.5px] text-slate-700 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 md:w-40"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
               <option value="">كل الحالات</option>
               {Object.entries(CASE_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
               ))}
             </select>
-            <select className="inp md:w-36" value={authority} onChange={(e) => setAuthority(e.target.value)}>
+            <select
+              className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-[13.5px] text-slate-700 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 md:w-36"
+              value={authority}
+              onChange={(e) => setAuthority(e.target.value)}
+            >
               <option value="">كل الجهات</option>
               {authorities.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
-            <input type="date" className="inp md:w-40" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="من تاريخ" />
-            <input type="date" className="inp md:w-40" value={to} onChange={(e) => setTo(e.target.value)} aria-label="إلى تاريخ" />
+            <input
+              type="date"
+              className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-[13.5px] text-slate-700 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 md:w-40 tabular-nums"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              aria-label="من تاريخ"
+            />
+            <input
+              type="date"
+              className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-[13.5px] text-slate-700 outline-none transition focus:border-[#0F766E] focus:ring-4 focus:ring-[#0F766E]/10 md:w-40 tabular-nums"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              aria-label="إلى تاريخ"
+            />
           </div>
         </div>
         {activeFilters > 0 && (
           <button
-            className="text-[12px] text-secondary font-medium mt-2 flex items-center gap-1"
+            className="text-[12px] text-[#0F766E] hover:text-[#115E59] font-medium mt-2.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[#0F766E]/5 transition"
             onClick={() => { setStatus(''); setAuthority(''); setFrom(''); setTo('') }}
           >
             <X size={13} /> مسح {activeFilters} مُرشِّح
@@ -116,7 +139,7 @@ export default function Cases() {
         )}
       </div>
 
-      <div className="card overflow-hidden">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
         {loading || searching ? (
           <Spinner />
         ) : !list.length ? (
@@ -129,7 +152,7 @@ export default function Cases() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px]">
               <thead>
-                <tr>
+                <tr className="bg-[#F6F8FA]">
                   <th className="th">رقم التقرير</th>
                   <th className="th">المفحوص</th>
                   <th className="th">الرقم القومي</th>
@@ -142,23 +165,23 @@ export default function Cases() {
                   <th className="th"></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100">
                 {list.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/70 cursor-pointer" onClick={() => nav(`/case/${c.id}`)}>
-                    <td className="td font-medium text-primary tabular-nums" style={{ direction: 'ltr', textAlign: 'right' }}>{c.reportNo}</td>
-                    <td className="td">{c.patientName}</td>
-                    <td className="td text-slate-500 tabular-nums" style={{ direction: 'ltr', textAlign: 'right' }}>{maskNationalId(c.nationalId, reveal)}</td>
-                    <td className="td text-slate-500">{c.authority || '—'}</td>
-                    <td className="td text-slate-500">{c.caseNo || '—'}</td>
-                    <td className="td text-slate-500 text-[12.5px]">{(c.samples || []).join('، ') || '—'}</td>
-                    <td className="td text-slate-500 tabular-nums">{c.regDate || '—'}</td>
-                    <td className="td"><StatusPill status={c.status} /></td>
-                    <td className="td"><PaymentBadge summary={payMap.get(c.id)} /></td>
-                    <td className="td">
+                  <tr key={c.id} className="hover:bg-[#F6F8FA]/80 cursor-pointer transition-colors" onClick={() => nav(`/case/${c.id}`)}>
+                    <td className="px-3.5 py-3 text-[13.5px] font-semibold text-[#0B192C] tabular-nums align-middle" style={{ direction: 'ltr', textAlign: 'right' }}>{c.reportNo}</td>
+                    <td className="px-3.5 py-3 text-[13.5px] font-medium text-slate-800 align-middle">{c.patientName}</td>
+                    <td className="px-3.5 py-3 text-[13px] text-slate-500 tabular-nums align-middle" style={{ direction: 'ltr', textAlign: 'right' }}>{maskNationalId(c.nationalId, reveal)}</td>
+                    <td className="px-3.5 py-3 text-[13px] text-slate-600 align-middle">{c.authority || '—'}</td>
+                    <td className="px-3.5 py-3 text-[13px] text-slate-500 tabular-nums align-middle">{c.caseNo || '—'}</td>
+                    <td className="px-3.5 py-3 text-[12.5px] text-slate-500 align-middle">{(c.samples || []).join('، ') || '—'}</td>
+                    <td className="px-3.5 py-3 text-[13px] text-slate-500 tabular-nums align-middle">{c.regDate || '—'}</td>
+                    <td className="px-3.5 py-3 align-middle"><StatusPill status={c.status} /></td>
+                    <td className="px-3.5 py-3 align-middle"><PaymentBadge summary={payMap.get(c.id)} /></td>
+                    <td className="px-3.5 py-3 align-middle">
                       <Link
                         to={`/report/${c.id}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[12.5px] text-secondary font-medium hover:underline"
+                        className="inline-flex items-center gap-1 text-[12.5px] text-[#0F766E] hover:text-[#115E59] font-medium hover:underline"
                       >
                         <FileText size={14} /> التقرير
                       </Link>
