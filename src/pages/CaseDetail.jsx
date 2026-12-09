@@ -80,10 +80,23 @@ export default function CaseDetail() {
   }
 
   useEffect(() => { reload() }, [id])
-  useEffect(() => { ensureSeed(s.groupId).catch(() => {}); loadConfig().then(setCfg).catch(() => {}) }, [s.groupId])
+  useEffect(() => {
+    ensureSeed(s.groupId).catch((err) => console.error('[CaseDetail] ensureSeed failed:', err))
+    loadConfig()
+      .then(setCfg)
+      .catch((err) => {
+        console.error('[CaseDetail] loadConfig failed:', err)
+        toast(err?.say || 'تعذّر تحميل إعدادات المعمل', 'error')
+      })
+  }, [s.groupId])
   useEffect(() => {
     if (tab !== 'review' || !row) return
-    db.history('labCases', id, { limit: 12 }).then(setHistory).catch(() => setHistory([]))
+    db.history('labCases', id, { limit: 12 })
+      .then(setHistory)
+      .catch((err) => {
+        console.error('[CaseDetail] history load failed:', err)
+        setHistory([])
+      })
   }, [tab, row?.status, row?.updatedAt, id])
 
   const frozen = row?.status === 'approved'
@@ -163,11 +176,14 @@ export default function CaseDetail() {
     setBusy(true)
     try {
       if (status === 'approved') {
-        await db.batch(
-          (results || []).map((r) => ({
-            action: 'updateShared', collection: 'labResults', id: r.id, data: { frozen: true },
-          })),
-        ).catch(() => {}) // الصفوف المقفلة مسبقاً لا تمنع الاعتماد
+        const toFreeze = (results || []).filter((r) => !r.frozen)
+        if (toFreeze.length) {
+          await db.batch(
+            toFreeze.map((r) => ({
+              action: 'updateShared', collection: 'labResults', id: r.id, data: { frozen: true },
+            })),
+          )
+        }
         await updateCase(id, {
           status,
           summary: summary,
@@ -175,9 +191,14 @@ export default function CaseDetail() {
           resultsStatus: pendingCount ? 'in_progress' : 'complete',
           pendingCount,
           preliminary: !!extra.preliminary,
-            })
-        await saveReportSnapshot(s.groupId, { ...row, status, summary }, results || [], comments || [], cfg?.lab || {}).catch(() => {})
-        toast('تم اعتماد التقرير نهائياً وقفل النتائج من التعديل', 'success')
+        })
+        try {
+          await saveReportSnapshot(s.groupId, { ...row, status, summary }, results || [], comments || [], cfg?.lab || {})
+          toast('تم اعتماد التقرير نهائياً وقفل النتائج من التعديل', 'success')
+        } catch (snapErr) {
+          console.error('[CaseDetail] saveReportSnapshot failed:', snapErr)
+          toast(snapErr?.say || 'تم اعتماد القضية، لكن تعذّر حفظ نسخة التقرير في السجل', 'error')
+        }
         setTab('report')
       } else {
         await updateCase(id, { status, submittedByName: s.personName })
@@ -185,7 +206,8 @@ export default function CaseDetail() {
       }
       await reload()
     } catch (e) {
-      toast(e?.say || 'تعذّر تغيير حالة القضية', 'error')
+      console.error('[CaseDetail] setStatus failed:', e)
+      toast(e?.say || 'تعذّر تغيير حالة القضية وقفل النتائج', 'error')
     } finally { setBusy(false) }
   }
 

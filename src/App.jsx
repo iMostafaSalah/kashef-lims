@@ -11,7 +11,7 @@ import { team } from './lib/team'
 import { SessionProvider, useSession } from './hooks/useSession'
 import { ROLES, ROLE_LABEL, APP_NAME, APP_SUB, APP_TAGLINE, LOGO_URL } from './constants'
 import TeamLogin from './components/TeamLogin'
-import { Toaster } from './components/ui'
+import { Toaster, toast } from './components/ui'
 import { loadConfig } from './data'
 
 import Dashboard from './pages/Dashboard'
@@ -170,6 +170,33 @@ function NoAccess() {
   )
 }
 
+function RequireRole({ allow, reason, children }) {
+  const s = useSession()
+  if (!s.ready) return <Splash />
+  if (!allow(s)) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-12">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-6 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 grid place-items-center mx-auto mb-3">
+            <ShieldCheck size={24} />
+          </div>
+          <h2 className="font-display font-semibold text-[17px] text-[#0B192C]">غير مصرح بالوصول</h2>
+          <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed">
+            {reason || 'لا تملك الصلاحية الكافية للوصول إلى هذه الصفحة.'}
+          </p>
+          <NavLink
+            to="/"
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white px-4 py-2 text-[13px] font-medium transition"
+          >
+            العودة إلى الرئيسية
+          </NavLink>
+        </div>
+      </div>
+    )
+  }
+  return children
+}
+
 function Shell() {
   const s = useSession()
   const scrollRef = useRef(null)
@@ -184,7 +211,10 @@ function Shell() {
     const refresh = () => {
       loadConfig()
         .then((cfg) => { if (alive) setPaymentsEnabled(cfg?.lab?.paymentsEnabled !== false) })
-        .catch(() => {})
+        .catch((err) => {
+          console.error('[App] Failed to load lab config:', err)
+          if (alive) toast(err?.say || 'تعذّر تحميل إعدادات المعمل', 'error')
+        })
     }
     refresh()
     window.addEventListener('kashef:config', refresh)
@@ -211,52 +241,74 @@ function Shell() {
   const moreItems = allItems.filter((n) => !mobileItems.includes(n))
 
   const linkClass = (isActive) =>
-    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition ${
-      isActive ? 'bg-secondary text-white font-semibold shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white'
+    `group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] transition-all ${
+      isActive
+        ? 'bg-[#0F766E] text-white font-semibold shadow-sm'
+        : 'text-slate-200/80 hover:bg-white/[0.07] hover:text-white'
     }`
 
   return (
-    <div className="h-full flex bg-[rgb(var(--color-bg))]" dir="rtl">
-      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-primary text-white">
-        <div className="h-1 shrink-0 bg-gold/80" />
-        <div className="px-5 pt-6 pb-5 border-b border-white/10">
+    <div className="h-full flex bg-[#F6F8FA]" dir="rtl">
+      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-[#0B192C] text-white border-l border-[#0B192C]">
+        <div className="h-1 shrink-0 bg-[#C89D3C]/85" />
+        <div className="px-5 pt-5 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
-            <Brand size={40} radius={12} />
+            <Brand size={42} radius={12} />
             <div className="min-w-0">
-              <div className="font-display font-semibold text-[16px] leading-tight">{APP_NAME}</div>
-              <div className="text-[10.5px] text-white/55 truncate">{APP_SUB}</div>
-              <div className="text-[10px] text-gold/90 truncate">{APP_TAGLINE}</div>
+              <div className="font-display font-semibold text-[16.5px] text-white leading-tight">{APP_NAME}</div>
+              <div className="text-[10.5px] text-slate-300/75 truncate mt-0.5">{APP_SUB}</div>
+              <div className="text-[10px] text-[#C89D3C] truncate mt-0.5">{APP_TAGLINE}</div>
             </div>
           </div>
         </div>
-        <nav className="side-nav flex-1 py-3 px-2.5 overflow-y-auto">
+        <nav className="side-nav flex-1 py-4 px-3 overflow-y-auto">
           {groups.map((g) => (
-            <div key={g.title} className="side-group mb-3">
-              <div className="side-group-label px-3 pb-1 text-[10.5px] font-medium tracking-wide text-white/35">{g.title}</div>
-              <div className="space-y-0.5">
+            <div key={g.title} className="side-group mb-4 last:mb-0">
+              <div className="side-group-label px-3.5 pb-1.5 text-[10.5px] font-semibold tracking-wide text-slate-400/70">
+                {g.title}
+              </div>
+              <div className="space-y-1">
                 {g.items.map((n) => (
                   <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => linkClass(isActive)}>
-                    <n.icon size={17} />
-                    {n.label}
+                    {({ isActive }) => (
+                      <>
+                        <span
+                          className={`absolute right-1 top-2 bottom-2 w-1 rounded-full transition-opacity ${
+                            isActive ? 'bg-[#C89D3C] opacity-100' : 'opacity-0'
+                          }`}
+                        />
+                        <n.icon size={17} className={isActive ? 'text-white' : 'text-slate-300/80 group-hover:text-white'} />
+                        <span className="truncate">{n.label}</span>
+                      </>
+                    )}
                   </NavLink>
                 ))}
               </div>
             </div>
           ))}
         </nav>
-        <div className="p-3 border-t border-white/10">
-          <div className="rounded-xl bg-white/5 px-3 py-2.5">
-            <div className="text-[13px] font-medium truncate">{s.personName}</div>
-            <div className="text-[11px] text-white/55">{ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}</div>
-            <div className="flex gap-1.5 mt-2">
+        <div className="p-3.5 border-t border-white/10">
+          <div className="rounded-xl bg-white/[0.06] border border-white/10 px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[13px] font-medium text-white truncate">{s.personName}</div>
+              <span className="shrink-0 w-2 h-2 rounded-full bg-[#0F766E]" title="نشط" />
+            </div>
+            <div className="text-[11px] text-slate-300/75 mt-0.5">
+              {ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}
+            </div>
+            <div className="flex gap-1.5 mt-2.5">
               {s.canManage && (
-                <button onClick={() => team.openAdmin({ roles: ROLES })}
-                  className="flex-1 text-[11.5px] rounded-lg bg-white/10 hover:bg-white/20 py-1.5 flex items-center justify-center gap-1">
+                <button
+                  onClick={() => team.openAdmin({ roles: ROLES })}
+                  className="flex-1 text-[11.5px] rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 py-1.5 flex items-center justify-center gap-1 transition"
+                >
                   <UserCog size={13} /> الفريق
                 </button>
               )}
-              <button onClick={() => auth.signOut()}
-                className="flex-1 text-[11.5px] rounded-lg bg-white/10 hover:bg-white/20 py-1.5 flex items-center justify-center gap-1">
+              <button
+                onClick={() => auth.signOut()}
+                className="flex-1 text-[11.5px] rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 py-1.5 flex items-center justify-center gap-1 transition"
+              >
                 <LogOut size={13} /> خروج
               </button>
             </div>
@@ -264,66 +316,114 @@ function Shell() {
         </div>
       </aside>
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="md:hidden shrink-0 bg-primary text-white pt-[env(safe-area-inset-top,0px)]">
+      <div className="flex-1 min-w-0 flex flex-col bg-[#F6F8FA]">
+        <header className="md:hidden shrink-0 bg-[#0B192C] text-white pt-[env(safe-area-inset-top,0px)] border-b border-[#C89D3C]/40">
           <div className="px-4 py-3 flex items-center gap-3">
             <Brand size={36} radius={11} />
             <div className="flex-1 min-w-0">
-              <div className="font-display font-semibold text-[14.5px] leading-tight truncate">{APP_NAME}</div>
-              <div className="text-[10.5px] text-white/60 truncate">
+              <div className="font-display font-semibold text-[15px] text-white leading-tight truncate">{APP_NAME}</div>
+              <div className="text-[10.5px] text-slate-300/80 truncate mt-0.5">
                 {s.personName} · {ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}
               </div>
             </div>
             {s.canManage && (
-              <button onClick={() => team.openAdmin({ roles: ROLES })} className="p-2 rounded-lg bg-white/10" aria-label="الفريق">
+              <button
+                onClick={() => team.openAdmin({ roles: ROLES })}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
+                aria-label="الفريق"
+              >
                 <UserCog size={17} />
               </button>
             )}
-            <button onClick={() => auth.signOut()} className="p-2 rounded-lg bg-white/10" aria-label="خروج">
+            <button
+              onClick={() => auth.signOut()}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
+              aria-label="خروج"
+            >
               <LogOut size={17} />
             </button>
           </div>
         </header>
 
-        <main ref={scrollRef}
-          className={`flex-1 min-h-0 overflow-y-auto ${isReport ? '' : 'pb-[calc(4.6rem+env(safe-area-inset-bottom,0px))] md:pb-8'}`}>
+        {!isReport && (
+          <div className="hidden md:flex shrink-0 h-12 bg-white/90 backdrop-blur border-b border-[#E2E8F0] px-8 items-center justify-between">
+            <div className="flex items-center gap-2 text-[12px] text-slate-500">
+              <span className="w-2 h-2 rounded-full bg-[#0F766E]" />
+              <span className="font-medium text-[#0B192C]">{APP_NAME}</span>
+              <span className="text-slate-300">/</span>
+              <span>{APP_SUB}</span>
+            </div>
+            <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F8FA] border border-[#E2E8F0] px-2.5 py-1 text-slate-600">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#C89D3C]" />
+                {ROLE_LABEL[s.role] || (s.isOwner ? 'مالك التطبيق' : 'مستخدم')}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <main
+          ref={scrollRef}
+          className={`flex-1 min-h-0 overflow-y-auto ${isReport ? '' : 'pb-[calc(4.8rem+env(safe-area-inset-bottom,0px))] md:pb-8'}`}
+        >
           <ScrollReset scrollRef={scrollRef} />
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/new" element={<NewCase />} />
-            <Route path="/intake" element={<Intake />} />
-            <Route path="/intake/:id" element={<IntakeBatch />} />
-            <Route path="/intake/:id/monitor" element={<IntakeMonitor />} />
+            <Route path="/new" element={<RequireRole allow={(s) => s.canWrite}><NewCase /></RequireRole>} />
+            <Route path="/intake" element={<RequireRole allow={(s) => s.canWrite}><Intake /></RequireRole>} />
+            <Route path="/intake/:id" element={<RequireRole allow={(s) => s.canWrite}><IntakeBatch /></RequireRole>} />
+            <Route path="/intake/:id/monitor" element={<RequireRole allow={(s) => s.canWrite}><IntakeMonitor /></RequireRole>} />
             <Route path="/cases" element={<Cases />} />
             <Route path="/case/:id" element={<CaseDetail />} />
-            <Route path="/results" element={<BulkResults />} />
+            <Route path="/results" element={<RequireRole allow={(s) => s.canWrite}><BulkResults /></RequireRole>} />
             <Route path="/report/:id" element={<ReportPreview />} />
             <Route path="/stats" element={<Statistics />} />
-            <Route path="/payments" element={<Payments />} />
+            <Route
+              path="/payments"
+              element={
+                <RequireRole
+                  allow={(s) => s.canWrite && paymentsEnabled}
+                  reason="وحدة الحسابات غير متاحة لدورك أو معطّلة في إعدادات المعمل."
+                >
+                  <Payments />
+                </RequireRole>
+              }
+            />
             <Route path="/inventory" element={<InventoryPage />} />
             <Route path="/tlc" element={<Tlc />} />
             <Route path="/tracking" element={<Tracking />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/audit" element={<AuditLog />} />
+            <Route path="/settings" element={<RequireRole allow={(s) => s.isAdmin} reason="الإعدادات متاحة لمدير النظام فقط."><SettingsPage /></RequireRole>} />
+            <Route path="/audit" element={<RequireRole allow={(s) => s.isAdmin} reason="سجل التدقيق متاح لمدير النظام فقط."><AuditLog /></RequireRole>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
 
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom,0px)]">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-[#E2E8F0] pb-[env(safe-area-inset-bottom,0px)]">
           <div className="flex items-stretch">
             {mobileItems.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end}
-                className={({ isActive }) => `flex-1 flex flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium transition ${isActive ? 'text-secondary' : 'text-slate-400'}`}>
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.end}
+                className={({ isActive }) =>
+                  `relative flex-1 flex flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium transition ${
+                    isActive ? 'text-[#0F766E]' : 'text-slate-400 hover:text-slate-600'
+                  }`
+                }
+              >
                 {({ isActive }) => (
                   <>
-                    <n.icon size={20} strokeWidth={isActive ? 2.4 : 1.9} />
+                    {isActive && <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#0F766E]" />}
+                    <n.icon size={20} strokeWidth={isActive ? 2.3 : 1.85} />
                     {n.short || n.label}
                   </>
                 )}
               </NavLink>
             ))}
-            <button onClick={() => setMoreOpen(true)}
-              className="flex-1 flex flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium text-slate-400">
+            <button
+              onClick={() => setMoreOpen(true)}
+              className="flex-1 flex flex-col items-center gap-1 py-2.5 text-[10.5px] font-medium text-slate-400 hover:text-slate-600 transition"
+            >
               <MoreHorizontal size={20} />
               المزيد
             </button>
@@ -332,19 +432,42 @@ function Shell() {
       </div>
 
       {moreOpen && createPortal(
-        <div className="fixed inset-0 z-50 bg-primary/40 backdrop-blur-[2px] flex items-end"
-          style={{ height: 'var(--visual-height, 100dvh)' }} onClick={() => setMoreOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full bg-white rounded-t-3xl p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
-            <div className="flex items-center justify-between mb-3">
-              <span className="font-display font-semibold text-[15px] text-primary">كل الشاشات</span>
-              <button onClick={() => setMoreOpen(false)} className="p-1.5 text-slate-400"><X size={18} /></button>
+        <div
+          className="fixed inset-0 z-50 bg-[#0B192C]/45 backdrop-blur-[2px] flex items-end"
+          style={{ height: 'var(--visual-height, 100dvh)' }}
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-white rounded-t-3xl border-t border-[#E2E8F0] shadow-lg p-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]"
+          >
+            <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto mb-3" />
+            <div className="flex items-center justify-between mb-3.5">
+              <span className="font-display font-semibold text-[15.5px] text-[#0B192C]">كل الشاشات</span>
+              <button
+                onClick={() => setMoreOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                aria-label="إغلاق"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {moreItems.map((n) => (
-                <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-[13px] text-slate-700">
-                  <n.icon size={16} className="text-secondary" />
-                  {n.label}
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  onClick={() => setMoreOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-[13px] font-medium transition ${
+                      isActive
+                        ? 'border-[#0F766E]/40 bg-[#0F766E]/5 text-[#0F766E]'
+                        : 'border-[#E2E8F0] bg-white text-slate-700 hover:bg-[#F6F8FA]'
+                    }`
+                  }
+                >
+                  <n.icon size={16} className="text-[#0F766E] shrink-0" />
+                  <span className="truncate">{n.label}</span>
                 </NavLink>
               ))}
             </div>

@@ -32,7 +32,8 @@ export function isInflight(id) {
 async function writeAudit(groupId, payload) {
   try {
     return await db.insertShared('resultAudit', payload, undefined, { groupId, ...OPTS })
-  } catch {
+  } catch (err) {
+    console.error('[results] writeAudit failed:', err)
     // فشل تقييد السجل لا يُفقد النتيجة نفسها، لكن يُبلَّغ عنه في نتيجة العملية
     return null
   }
@@ -97,7 +98,7 @@ export async function undoResult({ groupId, change, personName, source = 'case' 
       resultBy: personName || '',
       resultAt: at,
     })
-    await writeAudit(groupId, {
+    const audit = await writeAudit(groupId, {
       caseId: change.caseId,
       resultId: change.resultId,
       substanceCode: change.substanceCode || '',
@@ -111,7 +112,7 @@ export async function undoResult({ groupId, change, personName, source = 'case' 
       undo: true,
       undoOf: change.auditId || null,
     })
-    return { ok: true, at }
+    return { ok: true, at, auditFailed: !audit }
   } catch (e) {
     return { ok: false, reason: e?.say || e?.message || 'write-failed', error: e }
   }
@@ -120,7 +121,10 @@ export async function undoResult({ groupId, change, personName, source = 'case' 
 /** تحديث حالة نتائج القضية (مسجّلة / جارية / مكتملة) بعد كل تغيير */
 export async function refreshCaseResultsStatus(groupId, caseId) {
   if (!caseId) return null
-  const rows = await db.selectShared('labResults', { caseId }).catch(() => [])
+  const rows = await db.selectShared('labResults', { caseId }).catch((err) => {
+    console.error('[results] Failed to load labResults for status refresh:', err)
+    return []
+  })
   const pending = rows.filter((r) => !r.result).length
   const total = rows.length
   const recorded = total - pending
@@ -132,10 +136,12 @@ export async function refreshCaseResultsStatus(groupId, caseId) {
       summary,
       resultsUpdatedAt: new Date().toISOString(),
     })
-  } catch {
-    // القضية معتمدة/مقفلة — لا تُعدّل، وهذا سلوك مقصود
+    return { resultsStatus, summary, statusUpdateFailed: false }
+  } catch (err) {
+    console.warn('[results] refreshCaseResultsStatus update failed:', err)
+    // القضية معتمدة/مقفلة أو تعذّر التحديث
+    return { resultsStatus, summary, statusUpdateFailed: true }
   }
-  return { resultsStatus, summary }
 }
 
 /** آخر تغييرات النتائج لقضية (سجل التدقيق) */

@@ -37,8 +37,18 @@ export default function ReportPreview() {
       try {
         const r = await db.getShared('labCases', id)
         if (!r) { setErr('القضية غير موجودة أو لا تملك صلاحية قراءتها'); return }
-        const c = await loadConfig().catch(() => null)
-        const snaps = await db.selectShared('labReports', { caseId: id }, { order: '-createdAt', limit: 20 }).catch(() => [])
+        const c = await loadConfig().catch((err) => {
+          console.error('[ReportPreview] loadConfig failed:', err)
+          toast(err?.say || 'تعذّر تحميل إعدادات المعمل', 'error')
+          return { lab: {} }
+        })
+        const snaps = await db
+          .selectShared('labReports', { caseId: id }, { order: '-createdAt', limit: 20 })
+          .catch((err) => {
+            console.error('[ReportPreview] load snapshots failed:', err)
+            toast(err?.say || 'تعذّر تحميل سجل نسخ التقرير', 'error')
+            return []
+          })
         if (!alive) return
         setRow(r); setCfg(c); setSnapshots(snaps)
         setFilename(`report-${String(r.reportNo || '').replace(/[^\dA-Za-z-]/g, '') || r.id}.pdf`)

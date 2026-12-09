@@ -134,7 +134,13 @@ export default function BulkResults() {
     }
     if (res.changed) {
       setRows((list) => list.map((r) => (r.id === row.id ? { ...r, result: res.to, resultAt: res.at } : r)))
-      refreshCaseResultsStatus(s.groupId, row.caseId)
+      if (res.auditFailed) {
+        toast('تم حفظ النتيجة، لكن تعذّر تقييد سجل التدقيق', 'error')
+      }
+      const statusRes = await refreshCaseResultsStatus(s.groupId, row.caseId)
+      if (statusRes?.statusUpdateFailed) {
+        toast('تم حفظ النتيجة، لكن تعذّر تحديث ملخص حالة القضية', 'error')
+      }
     }
   }
 
@@ -145,6 +151,7 @@ export default function BulkResults() {
     const value = target === 'clear' ? null : target
     const changes = []
     let failed = 0
+    let auditFailedCount = 0
     for (const r of items) {
       const from = valueOf(r)
       if (from === value) continue
@@ -155,8 +162,10 @@ export default function BulkResults() {
         personName: s.personName,
         source: 'bulk-apply',
       })
-      if (res.ok && res.changed) changes.push({ ...r, from: res.from, to: res.to, auditId: res.auditId })
-      else if (!res.ok) failed += 1
+      if (res.ok && res.changed) {
+        changes.push({ ...r, from: res.from, to: res.to, auditId: res.auditId })
+        if (res.auditFailed) auditFailedCount += 1
+      } else if (!res.ok) failed += 1
     }
     if (changes.length) {
       setRows((list) => list.map((r) => {
@@ -166,9 +175,13 @@ export default function BulkResults() {
       setOverrides({})
       setBulkUndo(changes)
       const ids = [...new Set(changes.map((c) => c.caseId))]
-      ids.forEach((caseId) => refreshCaseResultsStatus(s.groupId, caseId))
+      const statusResults = await Promise.all(ids.map((caseId) => refreshCaseResultsStatus(s.groupId, caseId)))
+      if (statusResults.some((sr) => sr?.statusUpdateFailed)) {
+        toast('تم حفظ النتائج، لكن تعذّر تحديث ملخص حالة بعض القضايا', 'error')
+      }
       toast(`تم تطبيق النتيجة على ${changes.length} خلية`, 'success')
     }
+    if (auditFailedCount) toast(`تحذير: تعذّر تقييد سجل التدقيق لـ ${auditFailedCount} نتيجة`, 'error')
     if (failed) toast(`تعذّر حفظ ${failed} خلية — تحقق من الصلاحيات`, 'error')
     setSelection(new Set())
     setSelectMode(false)
@@ -180,6 +193,7 @@ export default function BulkResults() {
     if (!bulkUndo?.length) return
     setBusy(true)
     let failed = 0
+    let auditFailedCount = 0
     for (const c of bulkUndo) {
       const res = await undoResult({
         groupId: s.groupId,
@@ -188,15 +202,17 @@ export default function BulkResults() {
         source: 'bulk-undo',
       })
       if (!res.ok) failed += 1
+      else if (res.auditFailed) auditFailedCount += 1
     }
     setRows((list) => list.map((r) => {
       const hit = bulkUndo.find((c) => c.id === r.id)
       return hit ? { ...r, result: hit.from || null } : r
     }))
     const ids = [...new Set(bulkUndo.map((c) => c.caseId))]
-    ids.forEach((caseId) => refreshCaseResultsStatus(s.groupId, caseId))
+    await Promise.all(ids.map((caseId) => refreshCaseResultsStatus(s.groupId, caseId)))
     setBulkUndo(null)
     setBusy(false)
+    if (auditFailedCount) toast(`تحذير: تعذّر تقييد سجل التراجع لـ ${auditFailedCount} نتيجة`, 'error')
     toast(failed ? `تم التراجع جزئياً (${failed} خلية تعذّر تراجعها)` : 'تم التراجع عن العملية الجماعية', failed ? 'error' : 'success')
   }
 

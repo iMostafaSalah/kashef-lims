@@ -46,8 +46,16 @@ export default function NewCase() {
       try {
         await ensureSeed(s.groupId)
         const c = await loadConfig()
-        const pf = await loadProfiles().catch(() => ({ profiles: DEFAULT_PROFILES }))
-        const subs = await db.selectShared('substances', {}, { order: 'nameEn' }).catch(() => [])
+        const pf = await loadProfiles().catch((err) => {
+          console.error('[NewCase] loadProfiles failed:', err)
+          toast(err?.say || 'تعذّر تحميل ملفات الفحص الافتراضية', 'error')
+          return { profiles: DEFAULT_PROFILES }
+        })
+        const subs = await db.selectShared('substances', {}, { order: 'nameEn' }).catch((err) => {
+          console.error('[NewCase] load substances failed:', err)
+          toast(err?.say || 'تعذّر تحميل قائمة المواد', 'error')
+          return []
+        })
         if (!alive) return
         setCfg(c)
         setProfiles(pf?.profiles || DEFAULT_PROFILES)
@@ -59,6 +67,7 @@ export default function NewCase() {
         if (!row && Number(c.numbering.start)) setNextNo(Number(c.numbering.start))
         else setNextNo(next)
       } catch (e) {
+        console.error('[NewCase] boot failed:', e)
         if (alive) toast(e?.say || 'تعذّر تحميل إعدادات الترقيم', 'error')
       }
     }

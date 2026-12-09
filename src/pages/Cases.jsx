@@ -24,7 +24,14 @@ export default function Cases() {
   const [cfg, setCfg] = useState(null)
   const [searching, setSearching] = useState(false)
 
-  useEffect(() => { loadConfig().then(setCfg).catch(() => {}) }, [])
+  useEffect(() => {
+    loadConfig()
+      .then(setCfg)
+      .catch((err) => {
+        console.error('[Cases] loadConfig failed:', err)
+        toast(err?.say || 'تعذّر تحميل إعدادات المعمل', 'error')
+      })
+  }, [])
 
   useEffect(() => {
     const term = q.trim()
